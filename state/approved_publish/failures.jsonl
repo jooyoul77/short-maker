@@ -64,3 +64,5 @@
 {"id": "blogger_delete_7071783177851466341_cln1", "cause": "postId 글을 목록에서 못 찾음", "screenshot": "D:\\shorts-maker\\state\\approved_publish\\failure_shots\\fail_20261231_213851_974012.png", "at": "2026-12-31T21:38:51"}
 {"id": "blogger_delete_6207223620306808998_cln1", "cause": "postId 글을 목록에서 못 찾음", "screenshot": "D:\\shorts-maker\\state\\approved_publish\\failure_shots\\fail_20261231_213901_087569.png", "at": "2026-12-31T21:39:01"}
 {"id": "naver_clip_delete_5Z1QNeK4_cln1", "cause": "selector_unknown", "screenshot": "D:\\shorts-maker\\state\\approved_publish\\failure_shots\\fail_20261231_213944_272291.png", "at": "2026-12-31T21:39:44"}
+{"id": "naver_clip_delete_GdTDrEmE_cln1", "cause": "selector_unknown", "screenshot": "D:\\shorts-maker\\state\\approved_publish\\failure_shots\\fail_20261231_213956_254671.png", "at": "2026-12-31T21:39:56"}
+{"id": "naver_clip_delete_5ulHUwHk_cln1", "cause": "selector_unknown", "screenshot": "D:\\shorts-maker\\state\\approved_publish\\failure_shots\\fail_20261231_214008_305473.png", "at": "2026-12-31T21:40:08"}

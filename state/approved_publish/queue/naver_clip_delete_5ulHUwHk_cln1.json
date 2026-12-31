@@ -1,0 +1,15 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_clip_delete_5ulHUwHk_cln1",
+ "kind": "naver_clip_delete",
+ "post_id": "5ulHUwHk",
+ "expected_title": "[TEST] 20261229 CLIP alltap1 더미 영상입니다. #테스트",
+ "title": "[TEST] 20261229 CLIP alltap1 더미 영상입니다. #테스트",
+ "spec": null,
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-31T21:39:56"
+ },
+ "enqueued_at": "2026-12-31T21:39:56"
+}

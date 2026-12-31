@@ -1,0 +1,15 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_clip_delete_3283203_cln1",
+ "kind": "naver_clip_delete",
+ "post_id": "3283203",
+ "expected_title": "[TEST] 20261231 CLIP exp2",
+ "title": "[TEST] 20261231 CLIP exp2",
+ "spec": null,
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2026-12-31T21:40:08"
+ },
+ "enqueued_at": "2026-12-31T21:40:08"
+}

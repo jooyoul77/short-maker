@@ -43057,44 +43057,55 @@
     "qk_af9139c5c6bb5df3": {
       "name": "claude_task_auto_diag_blogger_delete_4564502747516447240_cln1.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:33840:2026-12-31T19:01:43",
-        "pid": 33840,
-        "acquired_at": "2026-12-31 21:38:49",
-        "expires_at": "2026-12-31 21:49:35",
-        "renewed_at": "2026-12-31 21:39:35"
-      },
+      "lease": null,
       "created_at": "2026-12-31 21:38:49",
-      "updated_at": "2026-12-31 21:38:49",
+      "updated_at": "2026-12-31 21:39:59",
       "pending_since": "2026-12-31 21:38:49",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 69,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261231-213850_claude_task_auto_diag_blogger_delete_4564502747516447240_cln1_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "naver_blog_delete_report.json",
+          "progress.json",
+          "status.json",
+          "worker_watchdog_latest.json"
+        ],
+        "finished_at": "2026-12-31 21:39:59"
+      },
       "source": "github",
       "archived_at": null
     },
     "qk_5e56edcd24412cd9": {
       "name": "claude_task_auto_diag_blogger_delete_6207223620306808998_cln1.txt",
       "kind": "task",
-      "state": "processing",
+      "state": "done",
       "attempts": 0,
       "lease_recoveries": 0,
-      "lease": {
-        "owner": "joo:33840:2026-12-31T19:01:43",
-        "pid": 33840,
-        "acquired_at": "2026-12-31 21:39:06",
-        "expires_at": "2026-12-31 21:49:35",
-        "renewed_at": "2026-12-31 21:39:35"
-      },
+      "lease": null,
       "created_at": "2026-12-31 21:39:05",
-      "updated_at": "2026-12-31 21:39:06",
+      "updated_at": "2026-12-31 21:40:08",
       "pending_since": "2026-12-31 21:39:05",
       "next_retry_at": null,
       "last_error": null,
-      "result": null,
+      "result": {
+        "rc": 0,
+        "seconds": 61,
+        "log": "G:\\내 드라이브\\shorts-queue\\done\\20261231-213906_claude_task_auto_diag_blogger_delete_6207223620306808998_cln1_result.log",
+        "outputs": [
+          "heartbeat.json",
+          "naver_blog_delete_report.json",
+          "progress.json",
+          "status.json"
+        ],
+        "finished_at": "2026-12-31 21:40:08"
+      },
       "source": "github",
       "archived_at": null
     },
@@ -43146,11 +43157,55 @@
       "result": null,
       "source": "github",
       "archived_at": null
+    },
+    "qk_1462783860f77d1a": {
+      "name": "claude_task_auto_diag_naver_clip_delete_5ulHUwHk_cln1.txt",
+      "kind": "task",
+      "state": "processing",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": {
+        "owner": "joo:33840:2026-12-31T19:01:43",
+        "pid": 33840,
+        "acquired_at": "2026-12-31 21:40:10",
+        "expires_at": "2026-12-31 21:50:10",
+        "renewed_at": "2026-12-31 21:40:10"
+      },
+      "created_at": "2026-12-31 21:40:10",
+      "updated_at": "2026-12-31 21:40:10",
+      "pending_since": "2026-12-31 21:40:10",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
+    },
+    "qk_d8ca10e696701768": {
+      "name": "claude_task_auto_diag_naver_clip_delete_GdTDrEmE_cln1.txt",
+      "kind": "task",
+      "state": "processing",
+      "attempts": 0,
+      "lease_recoveries": 0,
+      "lease": {
+        "owner": "joo:33840:2026-12-31T19:01:43",
+        "pid": 33840,
+        "acquired_at": "2026-12-31 21:40:10",
+        "expires_at": "2026-12-31 21:50:10",
+        "renewed_at": "2026-12-31 21:40:10"
+      },
+      "created_at": "2026-12-31 21:40:10",
+      "updated_at": "2026-12-31 21:40:10",
+      "pending_since": "2026-12-31 21:40:10",
+      "next_retry_at": null,
+      "last_error": null,
+      "result": null,
+      "source": "github",
+      "archived_at": null
     }
   },
   "counters": {
     "consecutive_failures": 0,
-    "last_success_at": "2026-12-31 21:39:51"
+    "last_success_at": "2026-12-31 21:40:08"
   },
   "archive": [
     "claude_task_185_anchor_loop_preview.txt",
