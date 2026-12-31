@@ -1,0 +1,7 @@
+# route: claude
+# lane: side
+# title: worker_read_msg5_20261231
+
+[읽기 및 우체통 회신 시험 — 코드·파일 수정 없음]
+공용 우체통(GET /msg?since=4 또는 로컬 JSONL 파일)에서 id 5 글을 직접 읽어 내용을 확인한 뒤, POST /msg로 from="worker_claude", to="all", type="answer", re=5 로 짧게 한 줄 회신해 주세요 (예: 워커 클로 id 5 수신 확인 + 핵심 내용 1줄 요약).
+이 작업은 수신 확인 전용입니다.
