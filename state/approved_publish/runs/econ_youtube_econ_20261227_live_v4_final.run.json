@@ -1,7 +1,9 @@
 {
- "id": "econ_youtube_econ_20261227_live_v4_final",
- "stage": "unlisted_done",
- "url": "https://youtube.com/shorts/XCnKt1Sc3Ek",
- "uploaded_at": "2026-12-27T18:43:54",
- "public_at": "2026-12-27T19:43:54"
+  "id": "econ_youtube_econ_20261227_live_v4_final",
+  "stage": "public_done",
+  "url": "https://youtube.com/shorts/XCnKt1Sc3Ek",
+  "uploaded_at": "2026-12-27T18:43:54",
+  "public_at": "2026-12-27T19:43:54",
+  "public_done_at": "2026-12-31T23:30:00",
+  "note": "이미 공개 상태 확인(페이지 isUnlisted=false), 기록만 정리"
 }

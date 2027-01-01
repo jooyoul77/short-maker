@@ -1,0 +1,30 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "livingpick_youtube_foodwarmer_v5",
+ "kind": "livingpick_youtube",
+ "channel": "오늘의 리빙픽",
+ "playlist": "오늘의 리빙픽 제품 쇼츠",
+ "ai_label": "yes",
+ "visibility_first": "unlisted",
+ "public_after_h": 8760,
+ "video": "D:\\shorts-maker\\work\\foodwarmer_v5\\foodwarmer_v5.mp4",
+ "video_sha256": "c36af8718eb4600ddc041af3438c5f2eed929112b819d6faf5a02614f604f004",
+ "meta": "D:\\shorts-maker\\work\\cupwarmer_foodwarmer\\yt_v5_meta.txt",
+ "meta_sha256": "9fb4e65aff288a9cef4cfbeb26a93ec9528a793053ce234b84b5d92fab021bf6",
+ "qa": {
+  "video": "D:\\shorts-maker\\work\\foodwarmer_v5\\foodwarmer_v5.mp4",
+  "jitter_pass": true,
+  "audio_defects": 0,
+  "qa_pass": true,
+  "problems": [],
+  "jitter": {
+   "jitter_frames": 0,
+   "analyzed_frames": 441,
+   "ratio": 0.0,
+   "worst_acc": 0.3952
+  },
+  "audio_issues": [],
+  "checked_at": "2027-01-01T14:49:38"
+ },
+ "enqueued_at": "2027-01-01T14:49:38"
+}

@@ -7,10 +7,10 @@
  "source_file": "D:\\shorts-maker\\state\\approved_publish\\test_assets\\naver_3word_20261229.md",
  "source_sha256": "9c05e09eee54efab667f7cfc3195188b0eeb5b86bb58f4b3adc3432a7eb7fc3c",
  "preview_sha256": "9c05e09eee54efab667f7cfc3195188b0eeb5b86bb58f4b3adc3432a7eb7fc3c",
- "state": "draft",
- "post_id": null,
- "url": null,
- "updated_at": "2026-12-29T12:36:05",
+ "state": "live",
+ "post_id": "224539361357",
+ "url": "https://blog.naver.com/ohjooyoul/224539361357",
+ "updated_at": "2027-01-01T14:51:34",
  "target_mode": null,
  "target_visibility": null
 }

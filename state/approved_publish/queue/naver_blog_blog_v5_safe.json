@@ -1,0 +1,18 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "naver_blog_blog_v5_safe",
+ "kind": "naver_blog",
+ "mode": "safe",
+ "draft": "D:\\shorts-maker\\work\\cupwarmer_foodwarmer\\blog_v5_safe.md",
+ "draft_sha256": "75db6c3eadee2208e7155e772b6a7396bb91bb93a7d1b923cda425cf34117289",
+ "title": "한 달에 1,000명 넘게 산 푸드워머, 후기 10개 읽고 정리했어요",
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "title": "한 달에 1,000명 넘게 산 푸드워머, 후기 10개 읽고 정리했어요",
+  "mode": "safe",
+  "chars": 1491,
+  "checked_at": "2027-01-01T14:49:16"
+ },
+ "enqueued_at": "2027-01-01T14:49:16"
+}

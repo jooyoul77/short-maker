@@ -1,0 +1,11 @@
+{
+ "schema": "approval_v1",
+ "id": "littly_edit_34_r2",
+ "owner": "ohjooyoul",
+ "approved_at": "2027-01-01T15:45:06",
+ "ttl_hours": 24,
+ "entry_digest": "23f75260cd5cfb775bb67b50eb6d7af4af7d2e0cf109662148b24f98fba5209b",
+ "approval_sha256": "f4cd8459d3e8bdca8c36c917f8316cf54e8c63f84118f3b744095370d6969e23",
+ "via": "telegram",
+ "tg_user_id": "5050522870"
+}

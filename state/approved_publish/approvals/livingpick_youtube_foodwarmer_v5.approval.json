@@ -1,0 +1,11 @@
+{
+ "schema": "approval_v1",
+ "id": "livingpick_youtube_foodwarmer_v5",
+ "owner": "ohjooyoul",
+ "approved_at": "2027-01-01T14:50:18",
+ "ttl_hours": 24,
+ "entry_digest": "a51af8d94aa2c7cc6d769a120406d94f4623e3a2811443db97737f9d55bea18e",
+ "approval_sha256": "934869859d6018cd1bfa63e3d63a70a73b2632c1834fd7301d909b9115d0073f",
+ "via": "telegram",
+ "tg_user_id": "5050522870"
+}

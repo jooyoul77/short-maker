@@ -1,0 +1,18 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "youtube_visibility_osieS29uGPc_v5public",
+ "kind": "youtube_visibility",
+ "post_id": "osieS29uGPc",
+ "expected_title": "식탁 밀림 없는 접이식 푸드워머 #shorts",
+ "title": "식탁 밀림 없는 접이식 푸드워머 #shorts",
+ "spec": {
+  "visibility": "public",
+  "channel": "오늘의 리빙픽"
+ },
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2027-01-01T15:11:40"
+ },
+ "enqueued_at": "2027-01-01T15:11:40"
+}

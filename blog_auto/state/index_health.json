@@ -1,12 +1,12 @@
 {
   "schema": "blog_index_health_v1",
-  "updated_at": "2026-12-31T09:30:01+09:00",
-  "checked_at": "2026-12-31T09:30:01+09:00",
+  "updated_at": "2027-01-01T11:37:01+09:00",
+  "checked_at": "2027-01-01T09:30:01+09:00",
   "blog_id": "ohjooyoul",
   "mode": "safe",
-  "mode_changed_at": "2026-12-14T02:30:00+09:00",
-  "mode_reason": "bootstrap: 초기 안전모드(하루 1편·링크 0)",
-  "manual_until": "",
+  "mode_changed_at": "2027-01-01T11:37:01+09:00",
+  "mode_reason": "manual: 링크 글 자동 해금 전 주열님 확인(2027-01-01)",
+  "manual_until": "2027-01-04T11:37:01+09:00",
   "counts": {
     "indexed": 4,
     "missing": 1,
@@ -27,8 +27,8 @@
       "verdict": "MISSING",
       "reason": "not_in_page1",
       "evidence": "1페이지에 제목 완전일치 없음(결과 페이지 정상)",
-      "html_len": 214223,
-      "checked_at": "2026-12-31T09:30:01+09:00"
+      "html_len": 241017,
+      "checked_at": "2027-01-01T09:30:01+09:00"
     },
     {
       "date": "2026-12-29",
@@ -40,8 +40,8 @@
       "verdict": "INDEXED",
       "reason": "title_found",
       "evidence": "1페이지에서 제목 완전일치 발견",
-      "html_len": 202457,
-      "checked_at": "2026-12-31T09:30:01+09:00"
+      "html_len": 165045,
+      "checked_at": "2027-01-01T09:30:01+09:00"
     },
     {
       "date": "2026-12-28",
@@ -53,8 +53,8 @@
       "verdict": "INDEXED",
       "reason": "log_no_found",
       "evidence": "1페이지에서 logNo 224534180585 발견",
-      "html_len": 886502,
-      "checked_at": "2026-12-31T09:30:01+09:00"
+      "html_len": 814782,
+      "checked_at": "2027-01-01T09:30:01+09:00"
     },
     {
       "date": "2026-12-27",
@@ -66,8 +66,8 @@
       "verdict": "INDEXED",
       "reason": "log_no_found",
       "evidence": "1페이지에서 logNo 224532948963 발견",
-      "html_len": 445233,
-      "checked_at": "2026-12-31T09:30:01+09:00"
+      "html_len": 429183,
+      "checked_at": "2027-01-01T09:30:01+09:00"
     },
     {
       "date": "2026-12-26",
@@ -79,13 +79,20 @@
       "verdict": "INDEXED",
       "reason": "log_no_found",
       "evidence": "1페이지에서 logNo 224531945507 발견",
-      "html_len": 331363,
-      "checked_at": "2026-12-31T09:30:01+09:00"
+      "html_len": 330257,
+      "checked_at": "2027-01-01T09:30:01+09:00"
     }
   ],
   "summary": [
     "최근 5편 중 노출 4 · 누락 1 · 미확인 0 → 안전모드 유지/적용 (hold)"
   ],
   "action_hint": "MISSING 2편 이상이면 안전모드 유지 / 최신 3편 연속 INDEXED 면 normal 복귀",
-  "history": []
+  "history": [
+    {
+      "at": "2027-01-01T11:37:01+09:00",
+      "from": "safe",
+      "to": "safe",
+      "reason": "manual: 링크 글 자동 해금 전 주열님 확인(2027-01-01)"
+    }
+  ]
 }

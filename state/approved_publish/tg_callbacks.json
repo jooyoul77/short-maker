@@ -135,7 +135,19 @@
   "3245086482144737043",
   "3245086481160571856",
   "3245086481715636518",
-  "3245086484686585290"
+  "3245086484686585290",
+  "3245086482177686724",
+  "3245086482487998757",
+  "3245086482308505392",
+  "3245086484042588252",
+  "3245086481143061493",
+  "3245086481932804220",
+  "3245086482089054811",
+  "3245086483778063193",
+  "3245086483532426622",
+  "3245086481961713997",
+  "3245086481591337659",
+  "3245086481435795180"
  ],
  "claimed": {
   "naver_blog_20261225_naver_footwarmer_v2_draft": {
@@ -807,6 +819,66 @@
    "act": "ok",
    "uid": "5050522870",
    "at": "2026-12-31T21:27:21"
+  },
+  "livingpick_youtube_foodwarmer_v5": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2027-01-01T14:50:18"
+  },
+  "naver_blog_blog_v5_safe": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2027-01-01T14:50:57"
+  },
+  "youtube_update_osieS29uGPc_v5desc": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2027-01-01T15:11:51"
+  },
+  "youtube_visibility_osieS29uGPc_v5public": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2027-01-01T15:12:15"
+  },
+  "littly_edit_36": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2027-01-01T15:36:32"
+  },
+  "littly_edit_34": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2027-01-01T15:36:35"
+  },
+  "littly_edit_35": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2027-01-01T15:36:40"
+  },
+  "littly_edit_20": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2027-01-01T15:36:45"
+  },
+  "littly_edit_36_r2": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2027-01-01T15:45:04"
+  },
+  "littly_edit_34_r2": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2027-01-01T15:45:06"
+  },
+  "littly_edit_35_r2": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2027-01-01T15:45:08"
+  },
+  "littly_edit_20_r2": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2027-01-01T15:45:14"
   }
  },
  "sent": {
@@ -870,7 +942,19 @@
   "econ_youtube_econ_cuba_chip_20261231_v5_r5": "7ce385d706319cf465354026ce4886bb0fb9a4ece17dd38cdbf7c5c5d1cc7f14",
   "youtube_visibility_xvnVhBQx_ek_vis1unl": "488776a1979c56501cbfdebdfab5cd026d6a54e586acb59f46e18711429a71f4",
   "youtube_visibility_xvnVhBQx_ek_vis2pub": "d1e76f103ce8a364c58b27d498f951332f11dcaab6872d8e5866334e9c9cc338",
-  "youtube_visibility_xvnVhBQx_ek_vis3priv": "f36b878ccb3d96456e15b7d57829e802639aff323fcca636289a1962769912f3"
+  "youtube_visibility_xvnVhBQx_ek_vis3priv": "f36b878ccb3d96456e15b7d57829e802639aff323fcca636289a1962769912f3",
+  "livingpick_youtube_foodwarmer_v5": "a51af8d94aa2c7cc6d769a120406d94f4623e3a2811443db97737f9d55bea18e",
+  "naver_blog_blog_v5_safe": "6edcc3587c4e0197612352f2124006a954ddd9d26e68a0148e7ff16cc783f979",
+  "youtube_update_osieS29uGPc_v5desc": "4961561477000266067d5953dfd4a7140933de960d186062edd26e0479522934",
+  "youtube_visibility_osieS29uGPc_v5public": "247d3020f58ca5ef2af43b161c99e31b57bd9cc5ad76f96559162b5ab37d38c9",
+  "littly_edit_36": "483e3ba561b881b1f9b1375e6eed6e9fcf6c125e8ba403611a907221ff39cd49",
+  "littly_edit_34": "c389cc5d824ddeec14e650e201a7a175b4c971ae56eb101673ddaafb76926975",
+  "littly_edit_35": "f5ddc2804df82740892ec67fc8eca0a9db971e57d7699aee73efc00de0b41ed6",
+  "littly_edit_20": "55ec6736b9ba6e57ecc240ceda114a010a56b823d359c242ea178592b3878f39",
+  "littly_edit_36_r2": "d4851c745a99e4d4fced6e03bb44d1b0601e74e460e874a58537f9a04f0c46cb",
+  "littly_edit_34_r2": "23f75260cd5cfb775bb67b50eb6d7af4af7d2e0cf109662148b24f98fba5209b",
+  "littly_edit_35_r2": "315ff04fc26b4dd36eeef8c5fc69f87eb253ad07163a40ce1e9589af4bb33810",
+  "littly_edit_20_r2": "1902131ef99bafdf8bf94dcdd950cf9e229c2c21b7ffad4b31eabe652667eb69"
  },
  "blocked": {
   "naver_blog_naver_3word_20261229_r1": "6d3eab362d9b06a12198d0b89525e77bcb8466577c9d22710df542c806370ac9"

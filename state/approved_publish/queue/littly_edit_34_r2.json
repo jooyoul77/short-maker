@@ -1,0 +1,18 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "littly_edit_34_r2",
+ "kind": "littly_edit",
+ "number": 34,
+ "price": 64900,
+ "image_file": "D:\\shorts-maker\\work\\littly_fix\\34.jpg",
+ "image_sha256": "9a5b8c17d5059d94b9e1295e0af52cc56db0afe06459aee1bb4e0e929104a0c3",
+ "require_image": true,
+ "price_source": "쿠팡 상품페이지 2027-01-01 실측(디버그 크롬) · 썸네일 mediaId 수정 후 재업로드",
+ "verify": "S10+ 실기기 재캡처",
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2027-01-01T15:44:56"
+ },
+ "enqueued_at": "2027-01-01T15:44:56"
+}

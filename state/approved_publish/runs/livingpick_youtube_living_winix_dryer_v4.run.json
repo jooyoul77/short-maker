@@ -1,7 +1,9 @@
 {
  "id": "livingpick_youtube_living_winix_dryer_v4",
- "stage": "unlisted_done",
+ "stage": "public_done",
  "url": "https://youtube.com/shorts/qPizWVB0FFM",
  "uploaded_at": "2026-12-27T12:21:56",
- "public_at": "2026-12-27T13:21:56"
+ "public_at": "2026-12-27T13:21:56",
+ "public_rc": 0,
+ "public_done_at": "2026-12-31T23:26:46"
 }

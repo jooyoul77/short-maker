@@ -1,0 +1,18 @@
+{
+ "schema": "approved_publish_v1",
+ "id": "youtube_update_osieS29uGPc_v5desc",
+ "kind": "youtube_update",
+ "post_id": "osieS29uGPc",
+ "expected_title": "식탁 밀림 없는 접이식 푸드워머 #shorts",
+ "title": "식탁 밀림 없는 접이식 푸드워머 #shorts",
+ "spec": {
+  "description": "전체 실리콘 소재라 식탁에서 밀리지 않고, 두 시간 뒤 자동으로 꺼지고, 돌돌 말아 보관하기 좋은 푸드워머 후기 정리예요.\n국이 금방 식고 고기 기름이 굳는 겨울 식탁에서 써 볼 만한지 후기 10개를 읽고 골랐어요.\n제품 보기: https://link.coupang.com/a/jW05BitBCe\n이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.\n\n#푸드워머 #보온패드 #식탁보온 #주방용품 #식탁용품",
+  "channel": "오늘의 리빙픽"
+ },
+ "qa": {
+  "qa_pass": true,
+  "problems": [],
+  "checked_at": "2027-01-01T15:11:40"
+ },
+ "enqueued_at": "2027-01-01T15:11:40"
+}

@@ -1,7 +1,9 @@
 {
- "id": "econ_youtube_econ_cuba_chip_20261231_v5_r5",
- "stage": "unlisted_done",
- "url": "https://youtube.com/shorts/veHVulmOw4I",
- "uploaded_at": "2026-12-31T20:44:57",
- "public_at": "2026-12-31T21:44:57"
+  "id": "econ_youtube_econ_cuba_chip_20261231_v5_r5",
+  "stage": "public_done",
+  "url": "https://youtube.com/shorts/veHVulmOw4I",
+  "uploaded_at": "2026-12-31T20:44:57",
+  "public_at": "2026-12-31T21:44:57",
+  "public_done_at": "2026-12-31T23:30:00",
+  "note": "이미 공개 상태 확인(페이지 isUnlisted=false), 기록만 정리"
 }
