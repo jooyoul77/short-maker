@@ -43,7 +43,7 @@ def draw_outlined_text(draw, xy, text, font, fill="white", outline="black", widt
     draw.text((x, y), text, font=font, fill=fill, align="center")
 
 
-def render_cut(i, text, photo_path, crop, show_safe_area=False):
+def render_cut(i, text, photo_path, crop, show_safe_area=False, show_number=True):
     canvas = Image.new("RGB", (1080, 1920), (30, 30, 30))
 
     # 1. 배경 처리
@@ -126,7 +126,8 @@ def render_cut(i, text, photo_path, crop, show_safe_area=False):
         num_font = ImageFont.truetype(FONT_PATH, 48)
     except Exception:
         num_font = ImageFont.load_default()
-    draw.text((60, 60), f"{i:02d}", font=num_font, fill="white")
+    if show_number:
+        draw.text((60, 60), f"{i:02d}", font=num_font, fill="white")
 
     # 5. 안전선 (contact_sheet용)
     if show_safe_area:
