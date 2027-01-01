@@ -219,7 +219,31 @@ def post_enqueue(root: Path, data) -> tuple[int, dict]:
 UPLOAD_DIR = Path(os.environ.get("BRIDGE_UPLOAD_DIR") or r"D:\shorts_preview\inbox")
 UPLOAD_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 MAX_UPLOAD = 10 * 1024 * 1024
+MAX_MEDIA = 25 * 1024 * 1024
+MEDIA_ROOT = Path(r"D:\shorts_preview")
+MEDIA_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".mp4": "video/mp4"}
 MAX_UPLOAD_REQ = MAX_UPLOAD * 4 // 3 + 4096  # base64 + JSON 래퍼
+
+
+def get_media(media_root: Path, rel: str) -> tuple[int, bytes, str]:
+    if not rel or rel.startswith("/") or "\\" in rel or "\0" in rel or ".." in Path(rel).parts or Path(rel).is_absolute() or ":" in rel:
+        return 400, json.dumps({"error": "bad request"}).encode("utf-8"), "application/json"
+    ext = Path(rel).suffix.lower()
+    if ext not in MEDIA_TYPES:
+        return 400, json.dumps({"error": "bad request"}).encode("utf-8"), "application/json"
+    try:
+        full_path = (media_root / rel).resolve()
+        if not full_path.is_relative_to(media_root.resolve()):
+            return 404, json.dumps({"error": "not found"}).encode("utf-8"), "application/json"
+        if not full_path.is_file():
+            return 404, json.dumps({"error": "not found"}).encode("utf-8"), "application/json"
+        st = full_path.stat()
+        if st.st_size > MAX_MEDIA:
+            return 413, json.dumps({"error": "payload too large"}).encode("utf-8"), "application/json"
+        body = full_path.read_bytes()
+        return 200, body, MEDIA_TYPES[ext]
+    except Exception:
+        return 404, json.dumps({"error": "not found"}).encode("utf-8"), "application/json"
 
 
 def post_upload(dest_dir: Path, data) -> tuple[int, dict]:
@@ -285,6 +309,7 @@ class Handler(BaseHTTPRequestHandler):
     root: Path = ROOT
     token: str = ""
     upload_dir: Path = UPLOAD_DIR
+    media_root: Path = MEDIA_ROOT
     server_version = "MiniBridge"
 
     def log_message(self, fmt, *args):  # 쿼리·헤더 로그 금지
@@ -298,6 +323,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(raw)
+
+    def _send_bytes(self, code: int, body: bytes, ctype: str):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
 
     def _authed(self) -> bool:
         if not self.token:
@@ -346,6 +380,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(401, {"error": "unauthorized"})
         u = urlparse(self.path)
         try:
+            if method == "GET" and u.path.startswith("/media/"):
+                code, body, ctype = get_media(self.media_root, unquote(u.path[len("/media/"):]))
+                return self._send_bytes(code, body, ctype)
             if method == "GET" and u.path == "/status":
                 return self._send(200, get_status(self.root))
             if method == "GET" and u.path == "/orders":
@@ -443,8 +480,8 @@ def _mailbox_mirror(line: str) -> bool:
     return _relay.relay(line)
 
 
-def make_server(port: int, root: Path = ROOT, token: str | None = None) -> ThreadingHTTPServer:
-    h = type("H", (Handler,), {"root": root, "token": load_token() if token is None else token})
+def make_server(port: int, root: Path = ROOT, token: str | None = None, media_root: Path | None = None) -> ThreadingHTTPServer:
+    h = type("H", (Handler,), {"root": root, "token": load_token() if token is None else token, "media_root": media_root or MEDIA_ROOT})
     return ThreadingHTTPServer((HOST, port), h)
 
 
