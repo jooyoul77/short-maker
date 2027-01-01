@@ -339,8 +339,10 @@ def upload_image(file_path: Path, token: str, media_type: str = MEDIA_TYPE) -> d
     if not url:
         url = f"/images/{data.get('id', '')}".rstrip("/")
     res = {"url": url}
-    if data.get("mediaId") is not None:
-        res["mediaId"] = data["mediaId"]
+    # /media 응답은 {"id": 숫자, "url": "/images/..", "presignedPost": {...}} — 숫자 id 가 블록 image.mediaId (정상 블록 [33] 과 같은 형식, 없으면 썸네일이 안 나온다)
+    mid = data.get("mediaId") if data.get("mediaId") is not None else data.get("id")
+    if isinstance(mid, int) and not isinstance(mid, bool):
+        res["mediaId"] = mid
     return res
 
 

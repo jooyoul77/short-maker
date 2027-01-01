@@ -25,6 +25,13 @@ def test_tidy_prices_on_edit():
     assert out[1]["price"] == 2000
 
 
+def test_upload_image_uses_numeric_id_as_media_id(monkeypatch):
+    # 실제 /media 응답 모양: data 래퍼 없이 최상위에 id(숫자)·url·presignedPost
+    monkeypatch.setattr(ls, "api_upload", lambda *a, **k: {"id": 4431957, "url": "/images/vVOB", "presignedPost": {}, "createdAt": "x"})
+    monkeypatch.setattr(ls, "presigned_post", lambda *a, **k: None)
+    assert ls.upload_image(Path("x.png"), "t") == {"url": "/images/vVOB", "mediaId": 4431957}
+
+
 def test_new_block_image_dict():
     b = ls.new_block("[01] a", "https://x", image="/images/k")
     assert b["image"] == {"url": "/images/k"}
