@@ -124,11 +124,23 @@ def plan_subid(url: str, n: int) -> str:
     return f"{u}{sep}subId={subid_label(n)}"
 
 
+def normalize_image(v):
+    """블록 image 정규화. 정상 형식은 dict {"url": "/images/..", "mediaId": N}. 상대경로 문자열·도메인 빠진 주소는 dict 로 복구."""
+    if not isinstance(v, str):
+        return v
+    m = re.match(r"^https?://images(/.*)$", v)
+    if m:
+        return {"url": "/images" + m.group(1)}
+    if v.startswith("/images/"):
+        return {"url": v}
+    return v
+
+
 def new_block(title: str, url: str, price: int | None = None, original_price: int | None = None,
-              image: str | None = None, form: str | None = None) -> dict:
+              image=None, form: str | None = None) -> dict:
     return {"folded": False, "type": "link", "key": random_key(), "use": True,
             "reservation": {"openAt": None, "closeAt": None}, "emphasized": False,
-            "image": image, "title": title, "url": url,
+            "image": normalize_image(image), "title": title, "url": url,
             "peerLink": {"key": random_key(), "image": None, "title": "", "url": ""},
             "form": normalize_form(form),
             "bypassQuery": False, "tags": [], "price": price, "originalPrice": original_price}
@@ -177,6 +189,8 @@ def plan_edit(blocks: list, n: int, changes: dict) -> tuple[list, int]:
     changes = {k: v for k, v in changes.items() if k in allowed and v is not None}
     if not changes:
         raise PlanError("바꿀 값이 없습니다 (--title/--url/--price/--original-price/--image/--form).")
+    if "image" in changes:
+        changes["image"] = normalize_image(changes["image"])
     if "title" in changes:
         changes["title"] = numbered_title(changes["title"], n)
     if "form" in changes:
@@ -306,16 +320,19 @@ def presigned_post(post: dict, file_path: Path) -> None:
         raise LittlyError(f"이미지 업로드 연결 실패: {e}") from e
 
 
-def upload_image(file_path: Path, token: str, media_type: str = MEDIA_TYPE) -> str:
-    """`/media` 로 업로드하고 블록에 넣을 이미지 URL(cdn.litt.ly)을 돌려준다."""
+def upload_image(file_path: Path, token: str, media_type: str = MEDIA_TYPE) -> dict:
+    """`/media` 로 업로드하고 블록 image 값 {"url": "/images/..", "mediaId": N} 을 돌려준다(상대경로는 리틀리가 cdn 으로 푼다)."""
     payload = api_upload("/media", token, {"pageId": PAGE_ID, "type": media_type})
     data = payload.get("data") if isinstance(payload.get("data"), dict) else payload
     presigned = data.get("presignedPost") or data.get("presigned_post") or {}
     presigned_post(presigned, Path(file_path))
     url = str(data.get("url") or "")
     if not url:
-        url = f"https://cdn.litt.ly/images/{data.get('id', '')}".rstrip("/")
-    return url
+        url = f"/images/{data.get('id', '')}".rstrip("/")
+    res = {"url": url}
+    if data.get("mediaId") is not None:
+        res["mediaId"] = data["mediaId"]
+    return res
 
 
 # ------------------------------------------------------------------ 토큰 (전용 크롬 프로필)
@@ -557,7 +574,7 @@ def run(a: argparse.Namespace) -> int:
         else:
             try:
                 image = upload_image(Path(a.image_file), token, a.image_type)
-                print(f"이미지 업로드 완료: {image}")
+                print(f"이미지 업로드 완료: {image.get('url') if isinstance(image, dict) else image}")
             except NeedsLogin:
                 raise
             except LittlyError as e:
