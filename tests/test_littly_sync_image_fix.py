@@ -17,6 +17,14 @@ def test_upload_image_returns_dict(monkeypatch):
     assert ls.upload_image(Path("x.png"), "t") == {"url": "/images/q", "mediaId": 7}
 
 
+def test_tidy_prices_on_edit():
+    blocks = [{"title": "[01] a", "price": "", "originalPrice": "", "url": "u"},
+              {"title": "[02] b", "price": 1000, "originalPrice": None, "url": "u"}]
+    out, _ = ls.plan_edit(blocks, 2, {"price": 2000})
+    assert out[0]["price"] is None and out[0]["originalPrice"] is None
+    assert out[1]["price"] == 2000
+
+
 def test_new_block_image_dict():
     b = ls.new_block("[01] a", "https://x", image="/images/k")
     assert b["image"] == {"url": "/images/k"}

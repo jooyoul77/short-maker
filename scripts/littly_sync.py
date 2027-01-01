@@ -197,7 +197,16 @@ def plan_edit(blocks: list, n: int, changes: dict) -> tuple[list, int]:
         changes["form"] = normalize_form(changes["form"])
     out = copy.deepcopy(blocks)
     out[hits[0]].update(changes)
+    tidy_prices(out)
     return out, hits[0]
+
+
+def tidy_prices(blocks: list) -> None:
+    """가격 표기 통일: 빈 문자열·0 이하는 '가격 없음' 으로 보고 null 로 맞춘다(없는 건 빼기)."""
+    for b in blocks:
+        for k in ("price", "originalPrice"):
+            if k in b and (b[k] == "" or (isinstance(b[k], (int, float)) and b[k] <= 0)):
+                b[k] = None
 
 
 def list_warnings(blocks: list) -> list[str]:

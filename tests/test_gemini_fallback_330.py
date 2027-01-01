@@ -43,6 +43,7 @@ def _on(monkeypatch):
     monkeypatch.delenv("GROQ_MODELS", raising=False)
     monkeypatch.delenv("OPENROUTER_MODELS", raising=False)
     monkeypatch.delenv("LLM_FALLBACK_JSON", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY_2", "")   # 환경에 2호기 키가 있으면 키 회전으로 2번째 호출이 생겨 페이크 큐가 비는 불안정 방지
     KEYS.clear()
     KEYS.update({"GROQ_API_KEY": GKEY, "OPENROUTER_API_KEY": OKEY})
     monkeypatch.setattr(gt, "fallback_key", lambda name, paths=None: KEYS.get(name))
