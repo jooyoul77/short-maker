@@ -169,10 +169,15 @@ def build_cut_plan(facts: dict, speech: dict | None = None) -> list[dict]:
     return cuts
 
 
-def durations(cuts: list[dict]) -> list[float]:
+def durations(cuts: list[dict], voice_secs: list[float] | None = None) -> list[float]:
+    """컷 시작 시각. voice_secs(실제 음성 길이)가 있으면 음성+0.3초(최소 2.5초), 없으면 글자 수로 추정."""
     st = [0.0]
-    for c in cuts:
-        st.append(round(st[-1] + len(re.sub(r"[^가-힣0-9A-Za-z]", "", c["say"])) / 6 + 0.15, 2))
+    for i, c in enumerate(cuts):
+        if voice_secs:
+            d = max(voice_secs[i] + 0.3, 2.5)
+        else:
+            d = len(re.sub(r"[^가-힣0-9A-Za-z]", "", c["say"])) / 6 + 0.15
+        st.append(round(st[-1] + d, 2))
     return st
 
 
@@ -274,7 +279,7 @@ tl.to(st,{dummy:1,duration:__TOTAL__,ease:"none",onUpdate:drawAll},0);
 window.__timelines["main"]=tl;"""
 
 
-def build(facts_path, out_dir, speech: dict | None = None) -> dict:
+def build(facts_path, out_dir, speech: dict | None = None, voice_secs: list[float] | None = None) -> dict:
     F = load_facts(facts_path)
     M = F["monthly_exports_eok_usd"]
     d12, yr = F["december_2026"], F["annual_2026"]
@@ -287,7 +292,7 @@ def build(facts_path, out_dir, speech: dict | None = None) -> dict:
     semi_pct = round(semi_y / tot_y * 100, 1)
     assert semi_pct == 44.8 and round(100 - semi_pct, 1) == 55.2
     cuts = build_cut_plan(F, speech)
-    starts = durations(cuts)
+    starts = durations(cuts, voice_secs)
     total = round(starts[-1] + 0.6, 2)
     doms, jss, manifest = [], [], []
     for i, c in enumerate(cuts):
@@ -335,5 +340,11 @@ def build(facts_path, out_dir, speech: dict | None = None) -> dict:
 
 
 if __name__ == "__main__":
-    r = build("D:/shorts-maker/work/numworld_20270101/verified_facts.json", "D:/tools/hyperframes_test/numworld3")
+    import sys
+    vs = None
+    if len(sys.argv) > 2:      # 사용법: numworld_v3.py <synth_report.json> <out_dir>  (실제 음성 길이로 컷 길이 맞춤)
+        rp = json.load(open(sys.argv[1], encoding="utf-8"))
+        vs = [rp[str(i)]["sec"] for i in range(len(rp))]
+    r = build("D:/shorts-maker/work/numworld_20270101/verified_facts.json",
+              sys.argv[2] if len(sys.argv) > 2 else "D:/tools/hyperframes_test/numworld3", voice_secs=vs)
     print("ok", r["total"], [m["layout"] for m in r["manifest"]])
