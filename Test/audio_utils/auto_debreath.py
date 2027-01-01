@@ -140,7 +140,7 @@ def transcribe_words(wav: Path, model_size: str = "small") -> list[dict]:
 
 
 def auto_debreath(src: str | Path, dst: str | Path, report: str | Path | None = None,
-                  model_size: str = "small", words: list[dict] | None = None) -> dict:
+                  model_size: str = "small", words: list[dict] | None = None, fade: float = FADE) -> dict:
     src, dst = Path(src), Path(dst)
     with tempfile.TemporaryDirectory() as td:
         wav = Path(td) / "in.wav"
@@ -151,7 +151,7 @@ def auto_debreath(src: str | Path, dst: str | Path, report: str | Path | None = 
             words = transcribe_words(wav, model_size)
         # 안전모드: -16dB 줄앞 onset 제거 규칙 비활성(첫자음 깎임 방지). plan_onset_segments 는 미사용.
         segs = merge(plan_word_segments(words, total))
-        y = apply_silence(x, sr, segs)
+        y = apply_silence(x, sr, segs, fade)
         out_wav = Path(td) / "out.wav"
         write_wav(out_wav, y, sr)
         if dst.suffix.lower() == ".wav":

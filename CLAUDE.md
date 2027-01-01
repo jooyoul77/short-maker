@@ -40,6 +40,7 @@
 ## 공통
 - 새 영상은 주문서 JSON(`shorts-queue\orders\`)만으로 만든다. 규칙을 바꾸면 코드(프리셋·템플릿)와 `BRAND_DESIGN_SYSTEM.md` 를 함께 고친다.
 - TTS 대본의 가격·수량은 한글 읽기+단위 띄어쓰기(`이만 삼천팔백 원`). `focus_short.make_voice()` 가 `studio/pipeline/number_ko.py` `normalize_tts_text` 로 변환하고 `voice_info.json`·리포트에 `tts_text` 를 남긴다. 사진 배분은 `assign_shots`(전체 사용량 최소·4컷 재사용 금지, `photo_usage`·`photo_min_gap_cuts`).
+- **음성 후처리 기본 게이트(주열님 2027-01-01)**: 모든 쇼츠 컷 음성은 합성 직후 `tools/voice_postgate.py` `postprocess_voice`(잡음 게이트 + 맨 앞 들숨·숨소리 무음/트림 + 40ms 페이드인 + 말끝 여유)를 거친다. 숨소리 판정은 Whisper 첫 단어 시각(0.0으로 나오는 일이 잦음)이 아니라 에너지 온셋. 종결어미는 "~다."로 끊지 말고 아나운서 연결체(~는데요/~고요/~거든요).
 - 대본은 짧은 구어체. AI 번역투(`~을 통해`·`~측면에서`·`~제공합니다`)·영어 혼입 금지, CTA 는 "링크" 대신 "설명란·고정댓글". 검수 `python -m ai_gateway.anti_ai_check "대본"`(`script_hook` 생성 시 자동).
 - 제목은 숫자·혜택 후보 3개(`title_candidates`) → 1개 선택. 자막은 넷플릭스 한국어 지침(한 줄 16자 이내·가급적 한 줄, 줄 끝 마침표 없음, 초당 12자 이하).
 - 텍스트 파일은 UTF-8(BOM 없이). 워커의 클로드 서브프로세스는 `PYTHONUTF8=1`.
