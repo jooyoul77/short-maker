@@ -68,3 +68,4 @@
 {"id": "naver_clip_delete_5ulHUwHk_cln1", "cause": "selector_unknown", "screenshot": "D:\\shorts-maker\\state\\approved_publish\\failure_shots\\fail_20261231_214008_305473.png", "at": "2026-12-31T21:40:08"}
 {"id": "naver_clip_delete_3283203_cln1", "cause": "not_a_draft", "screenshot": "D:\\shorts-maker\\state\\approved_publish\\failure_shots\\fail_20261231_214012_100049.png", "at": "2026-12-31T21:40:12"}
 {"id": "naver_clip_upload_foodwarmer_v5_v5live", "cause": "[17:03:49] 리포트 저장: D:\\shorts-maker\\rendered\\naver_clip_upload_report.json", "screenshot": "D:\\shorts-maker\\state\\approved_publish\\failure_shots\\fail_20270101_170349_405090.png", "at": "2027-01-01T17:03:49"}
+{"id": "naver_clip_upload_foodwarmer_v5_v5live2", "cause": "[17:06:09] 리포트 저장: D:\\shorts-maker\\rendered\\naver_clip_upload_report.json", "screenshot": "D:\\shorts-maker\\state\\approved_publish\\failure_shots\\fail_20270101_170609_624149.png", "at": "2027-01-01T17:06:09"}

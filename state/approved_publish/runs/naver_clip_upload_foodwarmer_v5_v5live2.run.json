@@ -1,0 +1,8 @@
+{
+ "id": "naver_clip_upload_foodwarmer_v5_v5live2",
+ "stage": "failed",
+ "rc": 1,
+ "at": "2027-01-01T17:06:09",
+ "error_tail": "[17:06:09] 리포트 저장: D:\\shorts-maker\\rendered\\naver_clip_upload_report.json\n[17:06:09] 드라이브 업로드: G:\\내 드라이브\\shorts-queue\\rendered\\naver_clip_upload_report.json\n[17:06:09] 결과: status=fail exit=1 published=False\n",
+ "auto_diag_sent": true
+}

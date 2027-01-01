@@ -1,0 +1,19 @@
+# route: claude
+# lane: side
+# title: 발행 실패 자동 진단 naver_clip_upload_foodwarmer_v5_v5live2
+
+approved_publish 실패 자동 진단(항목당 1회). item_id=naver_clip_upload_foodwarmer_v5_v5live2 kind=naver_clip_upload rc=1
+report_path=
+log_path=D:\shorts-maker\logs\publish
+run_json=D:\shorts-maker\state\approved_publish\runs\naver_clip_upload_foodwarmer_v5_v5live2.run.json
+error_tail(앞500)=[17:06:09] 리포트 저장: D:\shorts-maker\rendered\naver_clip_upload_report.json
+[17:06:09] 드라이브 업로드: G:\내 드라이브\shorts-queue\rendered\naver_clip_upload_report.json
+[17:06:09] 결과: status=fail exit=1 published=False
+
+error_tail(뒤500)=[17:06:09] 리포트 저장: D:\shorts-maker\rendered\naver_clip_upload_report.json
+[17:06:09] 드라이브 업로드: G:\내 드라이브\shorts-queue\rendered\naver_clip_upload_report.json
+[17:06:09] 결과: status=fail exit=1 published=False
+
+
+원인만 진단·수리. 금지: 기존 보호 글·영상 수정/삭제, 발행 재실행, hard_rule_guard 우회, 승인 파일 생성.
+사람 개입 필요(로그인 만료·삭제된 글 등)하면 최종 1줄 알림만.

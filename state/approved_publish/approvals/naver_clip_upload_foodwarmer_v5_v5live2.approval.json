@@ -1,0 +1,11 @@
+{
+ "schema": "approval_v1",
+ "id": "naver_clip_upload_foodwarmer_v5_v5live2",
+ "owner": "ohjooyoul",
+ "approved_at": "2027-01-01T17:05:10",
+ "ttl_hours": 24,
+ "entry_digest": "3521016437150f5eac323038207f6b05c6d394c204e681a50ece8e12ca390231",
+ "approval_sha256": "493129fb576d5d6c32c1f95855b4e401d0ef6ac321da63d2a151e80edcad1a80",
+ "via": "telegram",
+ "tg_user_id": "5050522870"
+}

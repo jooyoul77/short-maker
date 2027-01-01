@@ -1055,7 +1055,17 @@ def exec_clip_upload(entry: dict, *, dispatch=None, runs_dir=None, screenshot=No
         write_json(run_path(entry["id"], runs_dir), rec)
         log_failure(rec, screenshot)
         return rec
-    out = dispatch("naver_clip", "create", {"spec": entry["spec"]}, entry["title"], dry_run=False, mode=pmode)
+    spec = dict(entry["spec"])
+    if not (spec.get("narration") or spec.get("tts_text")):   # STT QC 는 대본 필요 — 렌더 산출물 옆 script.json 에서 보충
+        try:
+            vp = Path(str(spec.get("video") or entry.get("video") or ""))
+            sj = Path(__file__).resolve().parents[1] / "work" / vp.stem / f"{vp.stem}_script.json"
+            txt = (read_json(sj, {}) or {}).get("script")
+            if txt:
+                spec["narration"] = str(txt).replace("\n", " ")
+        except Exception:  # shortcut: 보충 실패 시 기존 동작 유지, 근본 수정은 enqueue 단계에서 narration 포함
+            pass
+    out = dispatch("naver_clip", "create", {"spec": spec}, entry["title"], dry_run=False, mode=pmode)
     ok = bool(out.get("ok")) and out.get("state") not in ("unsupported", "blocked", "failed")
     done_stage = "published" if pmode == "live" else "draft_saved"
     rec = {"id": entry["id"], "stage": done_stage if ok else "failed", "rc": 0 if ok else 1, "at": now().strftime(FMT)}

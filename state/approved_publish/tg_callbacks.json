@@ -151,7 +151,8 @@
   "3245086484123320845",
   "3245086483961739106",
   "3245086483385395560",
-  "3245086482354811920"
+  "3245086482354811920",
+  "3245086484189858949"
  ],
  "claimed": {
   "naver_blog_20261225_naver_footwarmer_v2_draft": {
@@ -898,6 +899,11 @@
    "act": "ok",
    "uid": "5050522870",
    "at": "2027-01-01T17:03:42"
+  },
+  "naver_clip_upload_foodwarmer_v5_v5live2": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2027-01-01T17:05:10"
   }
  },
  "sent": {
@@ -976,7 +982,8 @@
   "littly_edit_20_r2": "1902131ef99bafdf8bf94dcdd950cf9e229c2c21b7ffad4b31eabe652667eb69",
   "littly_edit_34_r3": "b34c3de23fcf72648160bb18a4497c601f1cea1e59f2d1af53bf43ff9f4854cb",
   "youtube_update_osieS29uGPc_v5descr2": "4e0fbbebcfab1fb5c8c717387686ed8ca0ee72224d8162dc50ba15dfadfb6621",
-  "naver_clip_upload_foodwarmer_v5_v5live": "0eef21fa9c1cddca4a73124bebedecf95414b056152388619b64200d6bc0a02e"
+  "naver_clip_upload_foodwarmer_v5_v5live": "0eef21fa9c1cddca4a73124bebedecf95414b056152388619b64200d6bc0a02e",
+  "naver_clip_upload_foodwarmer_v5_v5live2": "3521016437150f5eac323038207f6b05c6d394c204e681a50ece8e12ca390231"
  },
  "blocked": {
   "naver_blog_naver_3word_20261229_r1": "6d3eab362d9b06a12198d0b89525e77bcb8466577c9d22710df542c806370ac9"
