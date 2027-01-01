@@ -1265,6 +1265,7 @@ def upload_video(page, video: Path, meta: dict, checks_timeout: int, landscape: 
         except Exception:
             pass
     verify_not_draft(page, vid)
+    verify_saved_description(page, vid, meta["description"])
     return watch_url(vid) if landscape else shorts_url(vid)
 
 
@@ -1349,6 +1350,41 @@ def verify_not_draft(page, vid: str) -> None:
         page.wait_for_timeout(5000)
     if bad >= 2:
         raise UploadError(f"게시 후 편집 화면이 오류 — 영상 {vid} 이 초안으로 남았을 가능성(게시 실패로 처리)")
+
+
+def verify_saved_description(page, vid: str, want_desc: str) -> None:
+    """게시 직후 편집 화면을 다시 읽어 설명란(파트너스 링크·대가성 문구 포함)이 요청과 같게 저장됐는지 확인(주열님 2027-01-01).
+    다르면 1회 복구(재입력→저장→새로고침) 뒤 재확인, 그래도 다르면 UploadError. 화면을 못 읽으면(예외) 통과 — 정상 업로드를 막지 않는다."""
+    for attempt in (0, 1):
+        try:
+            box = must(page, UM_DESC, "설명 칸", 15)
+            got = norm(box.inner_text())
+        except Exception as e:  # noqa: BLE001
+            log(f"설명 저장 검증 건너뜀: {type(e).__name__}")
+            return
+        why = saved_mismatch(None, "", want_desc, got)
+        if why is None:
+            log("설명 저장 확인(재조회 일치)")
+            return
+        if attempt == 1:
+            raise UploadError(f"게시 후 설명란이 요청과 다름 — 영상 {vid} 설명 수동 확인 필요(링크·대가성 문구 누락 가능)")
+        log("설명 저장 불일치 — 1회 복구 시도")
+        try:
+            fill_textbox(page, box, want_desc)
+            robust_click(page, must(page, TD_PAGE_SAVE, "저장 버튼", 10))
+            for _ in range(25):
+                page.wait_for_timeout(1000)
+                try:
+                    if not is_enabled(must(page, TD_PAGE_SAVE, "저장 버튼", 3)):
+                        break
+                except UploadError:
+                    break
+            page.wait_for_timeout(1500)
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_timeout(3500)
+            close_popups(page)
+        except Exception as e:  # noqa: BLE001
+            raise UploadError(f"게시 후 설명 복구 실패({type(e).__name__}) — 영상 {vid} 설명 수동 확인 필요")
 
 
 # 고정 배지·메뉴 (#133): 유튜브가 ytd- → ytw- 로 바꿔도 깨지지 않게 후보를 함께 본다. 배지 문구(로케일)로는 판정하지 않는다.

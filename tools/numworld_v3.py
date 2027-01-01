@@ -149,20 +149,20 @@ MASTER_SET = ("surge_line", "port_kenburns", "doc_highlight", "speech_clip", "ra
 def build_cut_plan(facts: dict, speech: dict | None = None) -> list[dict]:
     """오늘 수출 쇼츠 9컷 — (템플릿, 대사, 자막, 배지, 화면 문구). 연설 클립이 유효하면 컷2·3 사이가 아니라 컷3 자리를 대체한다."""
     cuts = [
-        dict(t="surge_line", say="한국 수출이 백삼 점 삼 퍼센트 늘었는데요", cap="한국 수출이\n103.3% 늘었습니다", badge="속보 · 사상 최대",
+        dict(t="surge_line", say="한국 수출이 백삼 점 삼 퍼센트 늘었는데요", cap="한국 수출이\n103.3% 늘었는데요", badge="속보 · 사상 최대",
              sub="한국 12월 수출 · 전년 동월 대비"),
-        dict(t="port_kenburns", say="십이월 수출은 천사백십삼억 달러였고요", cap="12월 수출은\n1,413억 달러였습니다", badge="월 기준 역대 1위",
+        dict(t="port_kenburns", say="십이월 수출은 천사백십삼억 달러였고요", cap="12월 수출은\n1,413억 달러였고요", badge="월 기준 역대 1위",
              big="1,413억$", sub="2026년 12월 수출 · 월 기준 전기간 역대 최대"),
-        dict(t="doc_highlight", say="월 수출이 천사백억 달러를 처음 넘었거든요", cap="월 수출이 1,400억 달러를\n처음 넘었습니다", badge="공식 보도자료"),
-        dict(t="rank_bars", say="이 중 반도체가 칠백사십사 점 오억 달러였는데요", cap="이 중 반도체가\n744.5억 달러였습니다", badge="12월 품목별 수출",
+        dict(t="doc_highlight", say="월 수출이 천사백억 달러를 처음 넘었거든요", cap="월 수출이 1,400억 달러를\n처음 넘었거든요", badge="공식 보도자료"),
+        dict(t="rank_bars", say="이 중 반도체가 칠백사십사 점 오억 달러였는데요", cap="이 중 반도체가\n744.5억 달러였는데요", badge="12월 품목별 수출",
              big="반도체 744.5억$", sub="2026년 12월 · 단일 품목 1위"),
-        dict(t="wafer_punch", say="전년보다 이백오십팔 점 오 퍼센트 늘었고요", cap="전년보다\n258.5% 늘었습니다", badge="반도체 · 전년 동월 대비",
+        dict(t="wafer_punch", say="전년보다 이백오십팔 점 오 퍼센트 늘었고요", cap="전년보다\n258.5% 늘었고요", badge="반도체 · 전년 동월 대비",
              big="+258.5%", sub="12월 반도체 · 전년 동월 대비"),
-        dict(t="neon_impact", say="단일 품목으로 월 칠백억 달러를 처음 넘었어요", cap="단일 품목으로 월\n700억 달러를 처음 넘었습니다", badge="단일 품목 최초",
+        dict(t="neon_impact", say="단일 품목으로 월 칠백억 달러를 처음 넘었어요", cap="단일 품목으로 월\n700억 달러를 처음 넘었어요", badge="단일 품목 최초",
              big="첫 700억$", sub="단일 품목 월 수출 최초 돌파"),
-        dict(t="donut_share", say="한 해로 보면 수출은 일조 천구백삼십일억 달러, 사상 최대였고요", cap="한 해로 보면 수출은\n1조 1,931억 달러, 사상 최대", badge="2026 연간 · 사상 최대",
+        dict(t="donut_share", say="한 해로 보면 수출은 일조 천구백삼십일억 달러, 사상 최대였고요", cap="한 해 수출은 1조 1,931억 달러,\n사상 최대였고요", badge="2026 연간 · 사상 최대",
              big="1조 1,931억$", sub="2026년 연간 수출 · +68.2%"),
-        dict(t="vs_split", say="연간 반도체만 오천삼백사십이억 달러였어요", cap="연간 반도체만\n5,342억 달러였습니다", badge="2026 연간 비교"),
+        dict(t="vs_split", say="연간 반도체만 오천삼백사십이억 달러였어요", cap="연간 반도체만\n5,342억 달러였어요", badge="2026 연간 비교"),
         dict(t="blur_cta", say="이 숫자, 체감되시나요? 댓글로 알려주세요", cap="이 숫자, 체감되시나요?\n댓글로 알려주세요", badge="댓글 질문",
              sub="반도체 빼고도 체감되시나요? 댓글로!"),
     ]
@@ -184,6 +184,7 @@ def durations(cuts: list[dict], voice_secs: list[float] | None = None) -> list[f
 CSS = """*{box-sizing:border-box;margin:0}html,body{width:1080px;height:1920px;overflow:hidden;background:#05080f;font-family:__FONT__}
 #root{position:relative;width:100%;height:100%;overflow:hidden}
 #bg{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 22%,#12223b 0%,#0a1220 45%,#05080f 100%)}
+#bfill{position:absolute;left:0;top:1500px;width:100%;height:420px;background:linear-gradient(180deg,rgba(13,34,62,0) 0%,#10284a 50%,#17406b 100%)}
 #grid{position:absolute;inset:0;opacity:.35;background-image:linear-gradient(rgba(34,211,238,.13) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.13) 1px,transparent 1px);background-size:60px 60px}
 #scan{position:absolute;inset:0;opacity:.5;background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0,rgba(0,0,0,.28) 2px,transparent 2px,transparent 5px)}
 #vig{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.6) 100%)}
@@ -311,7 +312,7 @@ def build(facts_path, out_dir, speech: dict | None = None, voice_secs: list[floa
             + "".join(f'<rect x="{60 + cc * 70}" y="{200 - 42 * (r + 1)}" width="62" height="38" opacity="{0.55 + 0.15 * ((cc + r) % 3)}"/>' for cc in range(8) for r in range(3))
             + '</g></svg>')
     body = ('<div id="root" data-composition-id="main" data-start="0" data-duration="%s" data-width="1080" data-height="1920" data-fps="30">'
-            '<div id="bg"></div><div id="grid"></div>%s<div id="scan"></div><div id="vig"></div>%s'
+            '<div id="bg"></div><div id="bfill"></div><div id="grid"></div>%s<div id="scan"></div><div id="vig"></div>%s'
             '<div id="kr">KR · USD</div><div id="bar"></div>'
             '<div class="src">출처 산업통상부 · 2027.1.1 발표 · 통관 잠정 집계</div>'
             '<div class="cv" id="cvA" style="left:20px;right:20px;top:560px;height:760px"></div><div class="arrow" id="arr">▲</div>'
