@@ -74,14 +74,42 @@ def draw_header(draw, font_note, font_date, color_accent, color_sub):
     draw.rectangle([72, 90, 1080 - 72, 95], fill=color_accent)
 
 
+def render_card7(progress, bg_color, text_color, color_accent, color_sub, font_note, font_date, font_bold_path, font_reg_path, draw_header):
+    from PIL import Image, ImageDraw, ImageFont
+    img = Image.new("RGB", (1080, 1080), bg_color)
+    d = ImageDraw.Draw(img)
+    draw_header(d, font_note, font_date, color_accent, color_sub)
+    f_num = ImageFont.truetype(font_bold_path, 150)
+    f_lbl = ImageFont.truetype(font_reg_path, 40)
+    f_foot = ImageFont.truetype(font_reg_path, 34)
+    v1 = "1,000+" if progress >= 1.0 else f"{int(1000 * progress):,}+"
+    d.text((72, 150), v1, fill=text_color, font=f_num)
+    d.text((72, 340), "한 달간 구매한 사람", fill=text_color, font=f_lbl)
+    d.rounded_rectangle([72, 410, 1008, 436], radius=13, fill="#E2D4BC")
+    if progress > 0:
+        w1 = 72 + int((1008 - 72) * progress)
+        d.rounded_rectangle([72, 410, w1, 436], radius=13, fill=color_accent)
+    d.line([(72, 500), (1008, 500)], fill="#E2D4BC", width=3)
+    v2 = f"{int(round(1783 * progress)):,}"
+    d.text((72, 550), v2, fill=text_color, font=f_num)
+    d.text((72, 740), "상품평 개수", fill=text_color, font=f_lbl)
+    d.rounded_rectangle([72, 810, 1008, 836], radius=13, fill="#E2D4BC")
+    if progress > 0:
+        w2 = 72 + int((1008 - 72) * progress)
+        d.rounded_rectangle([72, 810, w2, 836], radius=13, fill=text_color)
+    d.text((72, 920), "골라 본 사람의 기록", fill=color_sub, font=f_foot)
+    return img
+
+
 def main():
     ROOT = Path(__file__).resolve().parents[1]
-    out_dir = Path(r"D:/shorts_preview/foodwarmer_v4/blog")
+    out_dir = Path(r"D:/shorts_preview/foodwarmer_v5/blog")
     out_dir.mkdir(parents=True, exist_ok=True)
 
     img_dir = Path(r"D:/shorts-maker/work/cupwarmer_foodwarmer/img")
     p2 = Image.open(img_dir / "p2.jpg").convert("RGB")
     p4 = Image.open(img_dir / "p4.jpg").convert("RGB")
+    p1 = Image.open(img_dir / "p1.jpg").convert("RGB")
 
     bg_color = "#FAF3E3"
     text_color = "#2B2118"
@@ -162,7 +190,7 @@ def main():
         d3.text((110, y3), feat, fill=text_color, font=font_feat)
         y3 += 110
 
-    cropped_p2_c3 = cover_crop(p2, 936, 300)
+    cropped_p2_c3 = cover_crop(p4.crop((0, 0, 492, 295)), 936, 300)
     c3.paste(cropped_p2_c3, (72, 700))
 
     cards.append(c3)
@@ -216,7 +244,7 @@ def main():
         font=font_desc4,
     )
 
-    cropped_p4_c4 = cover_crop(p4, 936, 340)
+    cropped_p4_c4 = cover_crop(p1.crop((0, 172, 418, 492)), 936, 340)
     c4.paste(cropped_p4_c4, (72, 660))
 
     cards.append(c4)
@@ -306,26 +334,13 @@ def main():
     cards.append(c6)
     c6.save(out_dir / "card6.png")
 
-    # Card 7: 수치
-    c7 = Image.new("RGB", (1080, 1080), bg_color)
-    d7 = ImageDraw.Draw(c7)
-    draw_header(d7, font_note, font_date, color_accent, color_sub)
-
-    font_num7 = get_font(font_bold_path, 160)
-    font_label7 = get_font(font_reg_path, 40)
-    font_last7 = get_font(font_reg_path, 34)
-
-    d7.text((72, 150), "1,000+", fill=color_accent, font=font_num7)
-    d7.text((72, 370), "한 달간 구매한 사람", fill=text_color, font=font_label7)
-
-    d7.rectangle([72, 480, 1080 - 72, 483], fill="#E2D4BC")
-
-    d7.text((72, 540), "1,783", fill=text_color, font=font_num7)
-    d7.text((72, 760), "상품평 개수", fill=text_color, font=font_label7)
-
-    d7.text((72, 900), "골라 본 사람의 기록", fill=color_sub, font=font_last7)
+    # Card 7: 수치 (막대 0→목표, 정지 이미지는 최종 프레임 + GIF)
+    args7 = (bg_color, text_color, color_accent, color_sub, font_note, font_date, font_bold_path, font_reg_path, draw_header)
+    c7 = render_card7(1.0, *args7)
     cards.append(c7)
     c7.save(out_dir / "card7.png")
+    frames = [render_card7(i / 20, *args7) for i in range(21)] + [c7] * 15
+    frames[0].save(out_dir / "card7.gif", save_all=True, append_images=frames[1:], duration=[70] * 21 + [100] * 15, loop=0)
 
     # Card 8: 마무리
     c8 = Image.new("RGB", (1080, 1080), bg_color)
