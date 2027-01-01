@@ -12,6 +12,7 @@
 - `docs/SCRIPT_HUMANIZER_RULES.md`: 대본 AI 티 빼기 5원칙
 - `docs/HUMANIZE_KR.md`: 한국어 AI 티 제거(im-not-ai) 검수
 - `3D_BUILDING_SPEC.md`: 3D 건물·블렌더 작업의 단일 규격(창 비율·층 Array·유리·옥탑·점검표). 3D 주문은 이 수치만 따른다
+- `docs/NUMWORLD_STANDARD.md`: **「숫자로 읽는 세상」 경제 쇼츠 제작 표준(필수 참조, 주열님 2027-01-01)**. 시안·렌더 전에 읽고, 시안 공유 전 `python -m tools.numworld_gate <시안폴더> verified_facts.json` 통과. 위반 시 자동 반려(공식 원문 카드·연설 원음 2~4초(합성 금지)·속뜻 해석 1줄(근거 수치 있을 때만)·컷별 고유 모션·잘림 0·0.2초 완성·380px 안전선·마스터 템플릿 `tools/numworld_v3.py`)
 
 > **클로 지휘관 원칙(주열님 확정 2026-12-28, 영구)**: 클로 = 설계·작업 분할·최종 감리. 단순 코딩·초안·반복 수정·테스트/QA 작성·검토는 **무료 모델(`Test/parallel_orch/free_chain.py`)에 기본 위임**하고 클로가 배치한다. 호출: `python -m Test.parallel_orch.free_chain --task "지시"` 또는 `--file 지시.txt`(응답 stdout, 사용 단계 stderr, 전 단계 실패 시 rc=2).
 > **클로 직접 구현 승격 조건**: 무료 모델 2회 실패 시, 또는 보안·브라우저·아키텍처 고난도 수정 시에만. 보고에 한 줄로 `free_chain 사용: 모델/건수`(미사용이면 사유)를 남긴다.
