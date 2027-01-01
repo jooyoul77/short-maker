@@ -97,6 +97,7 @@
     "window": 5,
     "enter_safe_missing": 2,
     "exit_safe_indexed_streak": 3,
+    "exit_safe_min_info_posts": 5,
     "min_samples": 3,
     "stale_hours": 48
   }

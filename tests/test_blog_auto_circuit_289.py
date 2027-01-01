@@ -241,3 +241,28 @@ def test_title_longtail_warn():
     assert any(v["rule_id"] == "CHK-KWLONG" for v in w)
     w = checks.run_checks(_draft("본문"), "naver_1030", fb, keyword="겨울 가습기 추천")["violations"]
     assert not any(v["rule_id"] == "CHK-KWLONG" for v in w)
+
+
+# ---- safe 해금 기준: [TEST] 제외 + 정보글 최소 편수 ----
+def test_collect_excludes_test_posts():
+    rows = [{"state": "published", "slot": "naver_1030", "date": "2026-12-2%d" % i, "at": "10:30", "title": t,
+             "url": "https://blog.naver.com/ohjooyoul/2240000000%d" % i}
+            for i, t in enumerate(["[TEST] 3마디 E2E", "실제 글 A", "[test] 소문자", "실제 글 B"])]
+    got = index_check.collect(limit=5, rows=rows, rss_text="")
+    assert [p["title"] for p in got] == ["실제 글 B", "실제 글 A"]
+
+
+def test_exit_safe_needs_min_info_posts():
+    pol = {**POL, "exit_safe_min_info_posts": 5}
+    idx = P("INDEXED", "INDEXED", "INDEXED")
+    assert circuit.decide(idx, "safe", pol, info_posts=4) == ("safe", "need_info_posts:4/5")
+    assert circuit.decide(idx, "safe", pol, info_posts=5)[0] == "normal"
+    assert circuit.decide(idx, "safe", pol)[0] == "normal"          # info_posts 미지정이면 기존 동작
+    assert circuit.decide(P("MISSING", "MISSING", "INDEXED"), "normal", pol, info_posts=0)[0] == "safe"  # 재진입은 영향 없음
+
+
+def test_count_info_posts_skips_test_and_external():
+    rows = [{"state": "published", "slot": "naver_1030", "title": "A"}, {"state": "published", "slot": "naver_1930", "title": "B"},
+            {"state": "published", "slot": "naver_1030", "title": "[TEST] C"}, {"state": "published", "slot": "blogger_0800", "title": "D"},
+            {"state": "failed", "slot": "naver_1030", "title": "E"}]
+    assert index_check.count_info_posts(rows) == 2

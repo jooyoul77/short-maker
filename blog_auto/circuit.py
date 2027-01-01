@@ -9,7 +9,7 @@ from . import config, slots
 
 STATE = config.STATE_DIR / "index_health.json"
 DEFAULTS = {"window": 5, "enter_safe_missing": 2, "exit_safe_indexed_streak": 3,
-            "min_samples": 3, "stale_hours": 48, "cooldown_hours": 0}
+            "min_samples": 3, "stale_hours": 48, "cooldown_hours": 0, "exit_safe_min_info_posts": 5}
 DEFAULT_MODES = {"safe": {"slots": ["naver_1030"], "jitter_min": 25},
                  "normal": {"slots": ["naver_1030", "naver_1930"], "jitter_min": 0}}
 VERDICTS = ("INDEXED", "MISSING", "UNKNOWN")
@@ -45,7 +45,7 @@ def iso(now: datetime) -> str:
     return now.strftime("%Y-%m-%dT%H:%M:%S+09:00")
 
 
-def decide(posts, current_mode: str, pol: dict, *, manual_until="", now: datetime | None = None) -> tuple[str, str]:
+def decide(posts, current_mode: str, pol: dict, *, manual_until="", now: datetime | None = None, info_posts: int | None = None) -> tuple[str, str]:
     pol = {**DEFAULTS, **(pol or {})}
     cur = current_mode if current_mode in ("safe", "normal") else "safe"
     mu = parse_ts(manual_until) if manual_until else None
@@ -64,6 +64,9 @@ def decide(posts, current_mode: str, pol: dict, *, manual_until="", now: datetim
             break
         streak += 1
     if streak >= int(pol["exit_safe_indexed_streak"]):
+        need = int(pol["exit_safe_min_info_posts"])
+        if cur == "safe" and info_posts is not None and info_posts < need:
+            return cur, f"need_info_posts:{info_posts}/{need}"
         return "normal", f"indexed_streak={streak}"
     return cur, "hold"
 

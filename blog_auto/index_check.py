@@ -94,17 +94,29 @@ def rss_items(xml_text: str, limit: int = 5) -> list[dict]:
     return out
 
 
+def is_test_title(title) -> bool:
+    """[TEST] 접두 글은 노출 판정·정보글 집계에서 뺀다(2027-01-01 주열님 지시)."""
+    return str(title or "").lstrip().upper().startswith("[TEST]")
+
+
+def count_info_posts(rows=None) -> int:
+    """safe 기간에 낸 실제 네이버 정보글 수(발행 성공, [TEST]·외부 슬롯 제외)."""
+    return sum(1 for r in (ledger.read() if rows is None else rows)
+               if r.get("state") == "published" and str(r.get("slot", "")).startswith("naver")
+               and r.get("slot") not in EXTERNAL_SLOTS and not is_test_title(r.get("title", "")))
+
+
 def collect(limit: int = 5, rows=None, rss_text: str | None = None) -> list[dict]:
     """ledger published + RSS 를 합쳐 최신순 limit 편. 제목 정규화로 중복 제거."""
     posts = []
     for r in (ledger.read() if rows is None else rows):
-        if r.get("state") == "published" and r.get("slot") not in EXTERNAL_SLOTS:
+        if r.get("state") == "published" and r.get("slot") not in EXTERNAL_SLOTS and not is_test_title(r.get("title", "")):
             posts.append({"date": r.get("date", ""), "sort": f"{r.get('date', '')} {r.get('at', '')}".strip(), "slot": r.get("slot", ""),
                           "title": norm_title(r.get("title", "")), "url": r.get("url", ""), "keyword": r.get("keyword", "")})
     if rss_text is None:
         st, rss_text = fetch(config.NAVER_RSS)
         rss_text = rss_text if st == 200 else ""
-    posts += rss_items(rss_text, limit)
+    posts += [p for p in rss_items(rss_text, limit) if not is_test_title(p.get("title", ""))]
     posts.sort(key=lambda p: p["sort"], reverse=True)
     seen, out = set(), []
     for p in posts:
@@ -160,7 +172,8 @@ def refresh(cfg=None, path=None, *, dry=False, limit=None, gap=None, fetcher=fet
         r["checked_at"] = circuit.iso(now)
         posts.append(r)
     old = st.get("mode") if st.get("mode") in ("safe", "normal") else "safe"
-    new, why = circuit.decide(posts, old, pol, manual_until=st.get("manual_until", ""), now=now)
+    new, why = circuit.decide(posts, old, pol, manual_until=st.get("manual_until", ""), now=now,
+                          info_posts=count_info_posts(rows))
     streak_i = next((i for i, p in enumerate(posts) if p["verdict"] != "INDEXED"), len(posts))
     streak_m = 0
     for p in posts:
