@@ -147,7 +147,11 @@
   "3245086483532426622",
   "3245086481961713997",
   "3245086481591337659",
-  "3245086481435795180"
+  "3245086481435795180",
+  "3245086484123320845",
+  "3245086483961739106",
+  "3245086483385395560",
+  "3245086482354811920"
  ],
  "claimed": {
   "naver_blog_20261225_naver_footwarmer_v2_draft": {
@@ -879,6 +883,21 @@
    "act": "ok",
    "uid": "5050522870",
    "at": "2027-01-01T15:45:14"
+  },
+  "littly_edit_34_r3": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2027-01-01T15:46:23"
+  },
+  "youtube_update_osieS29uGPc_v5descr2": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2027-01-01T16:39:37"
+  },
+  "naver_clip_upload_foodwarmer_v5_v5live": {
+   "act": "ok",
+   "uid": "5050522870",
+   "at": "2027-01-01T17:03:42"
   }
  },
  "sent": {
@@ -954,7 +973,10 @@
   "littly_edit_36_r2": "d4851c745a99e4d4fced6e03bb44d1b0601e74e460e874a58537f9a04f0c46cb",
   "littly_edit_34_r2": "23f75260cd5cfb775bb67b50eb6d7af4af7d2e0cf109662148b24f98fba5209b",
   "littly_edit_35_r2": "315ff04fc26b4dd36eeef8c5fc69f87eb253ad07163a40ce1e9589af4bb33810",
-  "littly_edit_20_r2": "1902131ef99bafdf8bf94dcdd950cf9e229c2c21b7ffad4b31eabe652667eb69"
+  "littly_edit_20_r2": "1902131ef99bafdf8bf94dcdd950cf9e229c2c21b7ffad4b31eabe652667eb69",
+  "littly_edit_34_r3": "b34c3de23fcf72648160bb18a4497c601f1cea1e59f2d1af53bf43ff9f4854cb",
+  "youtube_update_osieS29uGPc_v5descr2": "4e0fbbebcfab1fb5c8c717387686ed8ca0ee72224d8162dc50ba15dfadfb6621",
+  "naver_clip_upload_foodwarmer_v5_v5live": "0eef21fa9c1cddca4a73124bebedecf95414b056152388619b64200d6bc0a02e"
  },
  "blocked": {
   "naver_blog_naver_3word_20261229_r1": "6d3eab362d9b06a12198d0b89525e77bcb8466577c9d22710df542c806370ac9"

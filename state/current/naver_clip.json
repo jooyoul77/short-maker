@@ -4,14 +4,11 @@
  "partners_link": null,
  "product_id": null,
  "product": false,
- "source_file": "D:\\shorts-maker\\state\\approved_publish\\test_assets\\dummy_e2e_20261228.mp4",
- "source_sha256": "cd1bfce8179fc0465d9bfd517030ba02717b7d8dff8a9ab540c9e1817ac3c039",
- "preview_sha256": "cd1bfce8179fc0465d9bfd517030ba02717b7d8dff8a9ab540c9e1817ac3c039",
+ "source_file": "D:\\shorts_preview\\foodwarmer_v5.mp4",
+ "source_sha256": "c36af8718eb4600ddc041af3438c5f2eed929112b819d6faf5a02614f604f004",
+ "preview_sha256": "c36af8718eb4600ddc041af3438c5f2eed929112b819d6faf5a02614f604f004",
  "state": "draft",
  "post_id": null,
  "url": null,
- "updated_at": "2026-12-31T21:37:04",
- "title": "[TEST] 20261229 3마디 E2E",
- "target_mode": null,
- "target_visibility": null
+ "updated_at": "2027-01-01T17:03:24"
 }
