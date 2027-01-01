@@ -17,13 +17,13 @@ CUTS = [
     (1, "p2", (0, 0, 1, 1), ["cool"]),
     (2, "p2", (0.0, 0.3, 0.55, 0.85), ["cool"]),
     (3, "p1", (0.0, 0.35, 0.85, 1.0), ["cool"]),
-    (4, "p4", (0, 0.25, 0.55, 1), ["warm", "glow"]),
-    (5, "p0", (0.05, 0.34, 0.78, 0.95), ["warm", "glow", "temp"]),
+    (4, "p4", (0.2, 0.2, 0.8, 0.8), ["warm", "glow"]),
+    (5, "p4", (0, 0.25, 0.55, 1), ["warm", "glow", "temp"]),
     (6, "p2", (0.4, 0.3, 1, 0.95), ["warm", "steam"]),
-    (7, "p4", (0.2, 0.2, 0.8, 0.8), ["warm", "glow"]),
+    (7, "p2", (0.05, 0.15, 0.6, 0.7), ["warm", "glow"]),
     (8, "p4", (0, 0, 0.5, 0.55), ["warm"]),
     (9, "p2", (0, 0, 1, 1), ["warm", "steam", "glow"]),
-    (10, "p2", (0, 0, 1, 1), ["warm"]),
+    (10, "p2", (0, 0, 1, 1), ["warm", "dim"]),
 ]
 
 def apply_cool(img):
@@ -59,7 +59,7 @@ def apply_glow(img):
     base = img.convert("RGBA")
     return Image.alpha_composite(base, glow_layer).convert("RGB")
 
-def apply_steam(img):
+def apply_steam(img, phase=0.0):
     w, h = img.size
     steam_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(steam_layer)
@@ -67,14 +67,14 @@ def apply_steam(img):
     for i in range(6):
         x_base = w // 2 + (i - 2.5) * 60
         points = []
-        for y in range(560, 300, -20):
+        for y in range(780 - int(phase * 140), 380 - int(phase * 140), -20):
             offset = int(25 * np.sin(y * 0.02 + i))
             points.append((x_base + offset, y))
         if len(points) >= 2:
-            alpha = int(60 + np.random.randint(0, 30))
-            thickness = int(18 + np.random.randint(0, 8))
+            alpha = int((120 + np.random.randint(0, 40)) * (0.6 + 0.4 * abs(np.sin(np.pi * (phase + i / 6)))))
+            thickness = int(30 + np.random.randint(0, 12))
             draw.line(points, fill=(255, 255, 255, alpha), width=thickness, joint="curve")
-    steam_layer = steam_layer.filter(ImageFilter.GaussianBlur(16))
+    steam_layer = steam_layer.filter(ImageFilter.GaussianBlur(20))
     base = img.convert("RGBA")
     return Image.alpha_composite(base, steam_layer).convert("RGB")
 
@@ -103,13 +103,21 @@ EFFECT_MAP = {
     "temp": apply_temp,
 }
 
-def apply_effects(img, effects):
+def apply_dim(img):
+    return ImageEnhance.Brightness(img.filter(ImageFilter.GaussianBlur(6))).enhance(0.6)
+
+
+def apply_effects(img, effects, phase=0.0):
     for eff in effects:
-        if eff in EFFECT_MAP:
+        if eff == "steam":
+            img = apply_steam(img, phase)
+        elif eff == "dim":
+            img = apply_dim(img)
+        elif eff in EFFECT_MAP:
             img = EFFECT_MAP[eff](img)
     return img
 
-def custom_render_cut(n, text, photo_path, crop, effects):
+def custom_render_cut(n, text, photo_path, crop, effects, phase=0.0):
     photo_file = IMG_DIR / f"{photo_path}.jpg"
     img = Image.open(photo_file).convert("RGB")
     w, h = img.size
@@ -132,7 +140,7 @@ def custom_render_cut(n, text, photo_path, crop, effects):
     paste_y = 640 - ch // 2
     bg.paste(card, (paste_x, paste_y))
     
-    img_eff = apply_effects(bg, effects)
+    img_eff = apply_effects(bg, effects, phase)
     
     draw = ImageDraw.Draw(img_eff)
     try:
@@ -140,7 +148,7 @@ def custom_render_cut(n, text, photo_path, crop, effects):
     except:
         font = ImageFont.load_default()
         
-    limit = 12 if "설명란" in text else 14
+    limit = 12
     wrapped = wrap_text(text, limit)
     
     bbox = draw.multiline_textbbox((0, 0), wrapped, font=font, align="center")

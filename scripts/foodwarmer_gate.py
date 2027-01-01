@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 import json
@@ -11,7 +12,7 @@ from scipy.io import wavfile as _wf
 sys.path.insert(0, r"D:/shorts-maker")
 from ai_gateway import kinetic_subs as ks
 
-VOX = Path(r"D:/shorts-maker/work/foodwarmer_v4/vox")
+VOX = Path(os.environ.get("FW_WD", r"D:/shorts-maker/work/foodwarmer_v4")) / "vox"
 tts_text_path = VOX / "tts_text.txt"
 meta_path = VOX / "meta.json"
 
@@ -245,7 +246,17 @@ for i, text in enumerate(lines):
         fade_in = np.linspace(0.0, 1.0, fade_len)
         fade_out = np.linspace(1.0, 0.0, fade_len)
         y[:fade_len] *= fade_in
-        y[-fade_len:] *= fade_out
+        _h = int(c_sr * 0.005)  # 말소리 끝 = 5ms RMS 가 최대의 5% 이상인 마지막 프레임. 그 뒤 잡음 조각은 잘라 낸다(공식 audio_defects 대응)
+        _n = len(y) // _h
+        _r = np.sqrt((y[:_n * _h].reshape(_n, _h) ** 2).mean(1))
+        _sp = np.where(_r > 0.05 * _r.max())[0]
+        _end = min(len(y), (int(_sp[-1]) + 1) * _h + int(0.01 * c_sr)) if len(_sp) else len(y)
+        _lvl = float(_r[_sp[-1]] / _r.max()) if len(_sp) else 0.0
+        _hard = _lvl > 0.12  # 말소리가 큰 채로 끝나면(모델이 말끝을 자른 경우) 60ms 제곱 페이드, 부드럽게 끝나면 15ms
+        _fo = min(int((0.06 if _hard else 0.015) * c_sr), _end)
+        _g = np.linspace(1.0, 0.0, _fo)
+        y[_end - _fo:_end] *= (_g ** 2 if _hard else _g)
+        y[_end:] = 0.0
         
     # Ensure silence floor <= -45dB (soft clip/gate low parts if needed, or keep as is since breath/noise suppressed)
     out_wav_path = VOX / f"gate_{i}.wav"

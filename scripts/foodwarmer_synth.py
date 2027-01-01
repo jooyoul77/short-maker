@@ -1,3 +1,4 @@
+import os
 import json
 import sys
 from pathlib import Path
@@ -9,8 +10,8 @@ from voxcpm import VoxCPM
 sys.path.insert(0, r"D:/shorts-maker")
 from studio.pipeline.number_ko import normalize_tts_text
 
-INPUT_PATH = Path(r"D:/shorts-maker/work/cupwarmer_foodwarmer/short_script_v3.txt")
-OUT = Path(r"D:/shorts-maker/work/foodwarmer_v4/vox")
+INPUT_PATH = Path(os.environ.get("FW_SCRIPT", r"D:/shorts-maker/work/cupwarmer_foodwarmer/short_script_v3.txt"))
+OUT = Path(os.environ.get("FW_WD", r"D:/shorts-maker/work/foodwarmer_v4")) / "vox"
 OUT.mkdir(parents=True, exist_ok=True)
 
 REF = r"D:\tools\tts_compare\out\clean_ref.wav"

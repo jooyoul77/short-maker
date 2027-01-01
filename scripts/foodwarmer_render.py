@@ -4,7 +4,7 @@ import numpy as np
 from scipy.io import wavfile
 from PIL import Image
 
-WD = Path(r"D:/shorts-maker/work/foodwarmer_v4")
+WD = Path(os.environ.get("FW_WD", r"D:/shorts-maker/work/foodwarmer_v4"))
 VOX = WD / "vox"
 FRAMES_DIR = WD / "frames"
 SCRIPTS_DIR = Path(__file__).resolve().parent
@@ -13,6 +13,9 @@ if str(SCRIPTS_DIR) not in sys.path:
 sys.path.append(r"D:/shorts-maker")
 
 from foodwarmer_sian import render_cut, CUT_CONFIGS, IMG_DIR
+V5 = os.environ.get("FW_V5") == "1"
+if V5:
+    from foodwarmer_sian_v5 import custom_render_cut, CUTS as V5_CUTS
 from ai_gateway import kinetic_subs as ks
 
 def run_ff(cmd, cwd=None):
@@ -47,8 +50,12 @@ for _f in FRAMES_DIR.glob('*.png'):
     _f.unlink()
 clip_paths = []
 for i in range(len(script_lines)):
-    c_cfg = CUT_CONFIGS[i]
-    img = render_cut(i+1, "", IMG_DIR / f"{c_cfg[1]}.jpg", c_cfg[2], show_safe_area=False, show_number=False)
+    c_cfg = CUT_CONFIGS[i] if not V5 else None
+    if V5:
+        _n, _ph, _cr, _eff = V5_CUTS[i]
+        img = custom_render_cut(_n, "", _ph, _cr, _eff)
+    else:
+        img = render_cut(i+1, "", IMG_DIR / f"{c_cfg[1]}.jpg", c_cfg[2], show_safe_area=False, show_number=False)
     w, h = img.size
     d_frames = int(cuts[i][1] * 30)
     clip_frames = []
@@ -61,6 +68,8 @@ for i in range(len(script_lines)):
             scale = 1.06 - 0.06 * ratio
         
         cx, cy = w / 2, h / 2
+        if V5 and "steam" in _eff:
+            img = custom_render_cut(_n, "", _ph, _cr, _eff, phase=(f / 30.0 % 2.0) / 2.0)
         frame = img.transform((w, h), Image.AFFINE, (1 / scale, 0, cx - cx / scale, 0, 1 / scale, cy - cy / scale), resample=Image.Resampling.BICUBIC)
 
         fpath = FRAMES_DIR / f"c{i}_{f:04d}.png"
@@ -138,7 +147,7 @@ for i, line_text in enumerate(script_lines):
     lines_formatted = []
     curr_line = ""
     for w in words:
-        if len(curr_line) + len(w) + 1 <= 14:
+        if len(curr_line) + len(w) + 1 <= 12:
             curr_line = (curr_line + " " + w).strip()
         else:
             lines_formatted.append(curr_line)
@@ -171,7 +180,7 @@ for i, line_text in enumerate(script_lines):
 (WD / "subs.ass").write_text("\n".join(ass_lines), encoding="utf-8-sig")
 (WD / "subs.srt").write_text("\n".join(srt_lines), encoding="utf-8")
 
-final_mp4 = WD / "foodwarmer_v4.mp4"
+final_mp4 = WD / "foodwarmer_v5.mp4"
 run_ff([
     "ffmpeg", "-y",
     "-i", str(silent_mp4),
