@@ -2445,6 +2445,15 @@ def update_guard(current_title: str, confirm_title: str, new_title: str | None, 
     return None
 
 
+def saved_mismatch(new_title: str | None, after_title: str, new_desc: str | None, after_desc: str | None) -> str | None:
+    """저장 뒤 화면 값이 요청과 같은지. 같으면 None, 다르면 사유(제목·설명 둘 다 본다)."""
+    if new_title is not None and after_title != norm(new_title):
+        return "저장 뒤 제목이 요청과 다름"
+    if new_desc is not None and (after_desc or "") != norm(new_desc):
+        return "저장 뒤 설명이 요청과 다름(저장 안 됨)"
+    return None
+
+
 def run_update_meta(args) -> int:
     """이미 올라간 영상 1개의 제목·설명만 수정(공개 상태 불변). 현재 제목이 --confirm-title 과 같을 때만 저장.
     결과는 rendered/updatemeta_<id>_report.json."""
@@ -2498,22 +2507,39 @@ def run_update_meta(args) -> int:
             if new_t is not None:
                 fill_textbox(page, tbox, new_t)
             if new_d is not None:
-                fill_textbox(page, must(page, UM_DESC, "설명 칸", 15), new_d)
+                dbox = must(page, UM_DESC, "설명 칸", 15)
+                fill_textbox(page, dbox, new_d)
+                if norm(dbox.inner_text()) != norm(new_d):  # 입력이 안 먹었으면 1회 재입력
+                    fill_textbox(page, dbox, new_d)
+                if norm(dbox.inner_text()) != norm(new_d):
+                    rep["note"] = "설명 칸 입력 실패(입력 뒤 내용이 다름) — 저장 안 함"
+                    return save(EXIT_FAIL)
             sv = must(page, TD_PAGE_SAVE, "저장 버튼", 10)
             if not is_enabled(sv):
                 rep["note"] = "저장 버튼 비활성(변경 없음?)"
                 return save(EXIT_FAIL)
             robust_click(page, sv)
-            page.wait_for_timeout(4000)
+            # 저장이 끝나면 저장 버튼이 다시 비활성이 된다. 고정 4초 뒤 새로고침하면 저장 전에 변경이 날아갈 수 있다.
+            for _ in range(25):
+                page.wait_for_timeout(1000)
+                try:
+                    if not is_enabled(must(page, TD_PAGE_SAVE, "저장 버튼", 3)):
+                        break
+                except UploadError:
+                    break
+            page.wait_for_timeout(1500)
             page.reload(wait_until="domcontentloaded")
             page.wait_for_timeout(3500)
             close_popups(page)
             after = norm(must(page, UM_TITLE, "제목 칸", 20).inner_text())
             rep["after_title"] = after
+            after_d = norm(must(page, UM_DESC, "설명 칸", 15).inner_text()) if new_d is not None else None
+            rep["after_desc_head"] = (after_d or "")[:60] if new_d is not None else None
             page.screenshot(path=str(shot_p))
-            rep["ok"] = new_t is None or after == norm(new_t)
-            if not rep["ok"]:
-                rep["note"] = "저장 뒤 제목이 요청과 다름"
+            why = saved_mismatch(new_t, after, new_d, after_d)
+            rep["ok"] = why is None
+            if why:
+                rep["note"] = why
             return save(EXIT_OK if rep["ok"] else EXIT_FAIL)
         except NeedsLogin as e:
             rep["note"] = "needs_login: " + str(e)[:150]
