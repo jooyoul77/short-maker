@@ -1,10 +1,10 @@
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(r"D:/shorts-maker")
 SCRIPT_PATH = ROOT / "work" / "cupwarmer_foodwarmer" / "short_script_v3.txt"
 IMG_DIR = ROOT / "work" / "cupwarmer_foodwarmer" / "img"
-OUT_DIR = Path("D:/shorts_preview/foodwarmer_v3")
+OUT_DIR = Path("D:/shorts_preview/foodwarmer_v4")
 
 FONT_PATH = "C:/Windows/Fonts/malgunbd.ttf"
 
@@ -105,7 +105,7 @@ def render_cut(i, text, photo_path, crop, show_safe_area=False):
 
     # 3. 자막 (y=1180~1420 사이 중앙)
     if text:
-        wrapped_text = wrap_text(text, 12)
+        wrapped_text = wrap_text(text, 12 if "설명란" in text else 14)
         try:
             font = ImageFont.truetype(FONT_PATH, 92)
         except Exception:
@@ -182,7 +182,7 @@ def main():
         title_font = ImageFont.truetype(FONT_PATH, 28)
     except Exception:
         title_font = ImageFont.load_default()
-    sheet_draw.text((gap, 15), "푸드워머 쇼츠 시안 v3 · 9컷 · 하단 380px 안전선", font=title_font, fill="white")
+    sheet_draw.text((gap, 15), "푸드워머 쇼츠 시안 v4 · 9컷 · 하단 380px 안전선", font=title_font, fill="white")
 
     for i, text, p_path, crop in cuts_data:
         # 안전선이 표시된 컷 생성

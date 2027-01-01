@@ -74,19 +74,12 @@ def draw_header(draw, font_note, font_date, color_accent, color_sub):
     draw.rectangle([72, 90, 1080 - 72, 95], fill=color_accent)
 
 
-def draw_footer(draw, font_sub, color_sub):
-    footer_text = "후기 10개 읽고 정리"
-    bbox = draw.textbbox((0, 0), footer_text, font=font_sub)
-    w = bbox[2] - bbox[0]
-    draw.text(((1080 - w) // 2, 1020), footer_text, fill=color_sub, font=font_sub)
-
-
 def main():
     ROOT = Path(__file__).resolve().parents[1]
-    out_dir = Path(r"D:/shorts_preview/foodwarmer_v3/blog")
+    out_dir = Path(r"D:/shorts_preview/foodwarmer_v4/blog")
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    img_dir = ROOT / "work/cupwarmer_foodwarmer/img"
+    img_dir = Path(r"D:/shorts-maker/work/cupwarmer_foodwarmer/img")
     p2 = Image.open(img_dir / "p2.jpg").convert("RGB")
     p4 = Image.open(img_dir / "p4.jpg").convert("RGB")
 
@@ -108,29 +101,53 @@ def main():
     c1 = Image.new("RGB", (1080, 1080), bg_color)
     d1 = ImageDraw.Draw(c1)
     draw_header(d1, font_note, font_date, color_accent, color_sub)
-    draw_footer(d1, font_sub, color_sub)
 
-    cropped_p2 = cover_crop(p2, 936, 520)
-    c1.paste(cropped_p2, (72, 130))
+    cropped_p2_c1 = cover_crop(p2, 936, 520)
+    c1.paste(cropped_p2_c1, (72, 130))
 
     font_title1 = get_font(font_bold_path, 64)
-    t1 = "식은 음식 걱정\n줄이는 보온 패드\n후기 읽고 골라 봤어요"
+    t1 = "한 달 1,000명 넘게 산\n보온 패드, 후기 10개\n읽고 정리했어요"
     y1 = 690
-    for line in t1.split("\n"):
+    for line in wrap_text(d1, t1, font_title1, 936):
         d1.text((72, y1), line, fill=text_color, font=font_title1)
         y1 += 84
 
     cards.append(c1)
     c1.save(out_dir / "card1.png")
 
-    # Card 2: 특징
+    # Card 2: 질문+장면
     c2 = Image.new("RGB", (1080, 1080), bg_color)
     d2 = ImageDraw.Draw(c2)
     draw_header(d2, font_note, font_date, color_accent, color_sub)
-    draw_footer(d2, font_sub, color_sub)
 
-    font_title2 = get_font(font_bold_path, 54)
-    d2.text((72, 150), "후기에서 겹친 4가지", fill=color_accent, font=font_title2)
+    font_title2 = get_font(font_bold_path, 56)
+    t2 = "식사 중에 음식이\n왜 빨리 식을까요?"
+    y2 = 140
+    for line in wrap_text(d2, t2, font_title2, 936):
+        d2.text((72, y2), line, fill=text_color, font=font_title2)
+        y2 += 70
+
+    cropped_p4_c2 = cover_crop(p4, 936, 560)
+    c2.paste(cropped_p4_c2, (72, 330))
+
+    font_sub2 = get_font(font_bold_path, 36)
+    d2.text(
+        (72, 930),
+        "국은 미지근, 고기 기름은 하얗게",
+        fill=color_accent,
+        font=font_sub2,
+    )
+
+    cards.append(c2)
+    c2.save(out_dir / "card2.png")
+
+    # Card 3: "후기에서 겹친 4가지"
+    c3 = Image.new("RGB", (1080, 1080), bg_color)
+    d3 = ImageDraw.Draw(c3)
+    draw_header(d3, font_note, font_date, color_accent, color_sub)
+
+    font_title3 = get_font(font_bold_path, 54)
+    d3.text((72, 140), "후기에서 겹친 4가지", fill=color_accent, font=font_title3)
 
     features = [
         "전체 실리콘이라 안 밀려요",
@@ -138,51 +155,51 @@ def main():
         "두 시간 뒤 자동으로 꺼져요",
         "돌돌 말아 보관할 수 있어요",
     ]
-    font_feat = get_font(font_reg_path, 40)
-    y2 = 250
+    font_feat = get_font(font_reg_path, 42)
+    y3 = 250
     for feat in features:
-        d2.rectangle([72, y2 + 16, 72 + 14, y2 + 30], fill=color_accent)
-        d2.text((106, y2), feat, fill=text_color, font=font_feat)
-        y2 += 80
+        d3.rectangle([72, y3 + 16, 72 + 14, y3 + 30], fill=color_accent)
+        d3.text((110, y3), feat, fill=text_color, font=font_feat)
+        y3 += 110
 
-    cropped_p4 = square_crop(p4, 360)
-    c2.paste(cropped_p4, (648, 620))
+    cropped_p2_c3 = cover_crop(p2, 936, 300)
+    c3.paste(cropped_p2_c3, (72, 700))
 
-    cards.append(c2)
-    c2.save(out_dir / "card2.png")
+    cards.append(c3)
+    c3.save(out_dir / "card3.png")
 
-    # Card 3: 쓰임새
-    c3 = Image.new("RGB", (1080, 1080), bg_color)
-    d3 = ImageDraw.Draw(c3)
-    draw_header(d3, font_note, font_date, color_accent, color_sub)
-    draw_footer(d3, font_sub, color_sub)
+    # Card 4: "이럴 때 꺼내 써요"
+    c4 = Image.new("RGB", (1080, 1080), bg_color)
+    d4 = ImageDraw.Draw(c4)
+    draw_header(d4, font_note, font_date, color_accent, color_sub)
 
-    d3.text((72, 150), "이럴 때 꺼내 써요", fill=text_color, font=font_title2)
+    font_title4 = get_font(font_bold_path, 54)
+    d4.text((72, 140), "이럴 때 꺼내 써요", fill=text_color, font=font_title4)
 
     chips = ["아이 밥", "구운 고기", "찌개·국", "매운탕", "배달 피자", "혼술 안주"]
     font_chip = get_font(font_bold_path, 36)
 
-    cx, cy = 72, 260
+    cx, cy = 72, 240
     max_w = 1080 - 72
     for chip in chips:
-        bbox = d3.textbbox((0, 0), chip, font=font_chip)
+        bbox = d4.textbbox((0, 0), chip, font=font_chip)
         tw = bbox[2] - bbox[0]
         th = bbox[3] - bbox[1]
-        padding_x, padding_y = 36, 20
+        padding_x, padding_y = 36, 18
         chip_w = tw + padding_x * 2
         chip_h = th + padding_y * 2
 
         if cx + chip_w > max_w:
             cx = 72
-            cy += chip_h + 24
+            cy += chip_h + 20
 
-        d3.rounded_rectangle(
+        d4.rounded_rectangle(
             [cx, cy, cx + chip_w, cy + chip_h],
             radius=chip_h // 2,
             outline=color_accent,
             width=3,
         )
-        d3.text(
+        d4.text(
             (cx + padding_x, cy + padding_y - 4),
             chip,
             fill=text_color,
@@ -190,55 +207,151 @@ def main():
         )
         cx += chip_w + 20
 
-    font_desc3 = get_font(font_bold_path, 44)
-    d3.text((72, 750), "식사가 길어져도 식지 않아요", fill=color_accent, font=font_desc3)
+    desc_y = cy + chip_h + 60
+    font_desc4 = get_font(font_bold_path, 40)
+    d4.text(
+        (72, desc_y),
+        "로제 소스 요리도 안 굳어요",
+        fill=color_accent,
+        font=font_desc4,
+    )
 
-    cards.append(c3)
-    c3.save(out_dir / "card3.png")
-
-    # Card 4: 수치
-    c4 = Image.new("RGB", (1080, 1080), bg_color)
-    d4 = ImageDraw.Draw(c4)
-    draw_header(d4, font_note, font_date, color_accent, color_sub)
-    draw_footer(d4, font_sub, color_sub)
-
-    font_num = get_font(font_bold_path, 180)
-    font_label = get_font(font_reg_path, 40)
-    font_last = get_font(font_reg_path, 34)
-
-    # 첫 번째 수치
-    d4.text((72, 160), "1,000+", fill=color_accent, font=font_num)
-    d4.text((72, 355), "한 달간 구매한 사람", fill=text_color, font=font_label)
-
-    # 구분선
-    d4.rectangle([72, 450, 1080 - 72, 453], fill="#E2D4BC")
-
-    # 두 번째 수치
-    d4.text((72, 490), "1,783", fill=text_color, font=font_num)
-    d4.text((72, 685), "상품평 개수", fill=text_color, font=font_label)
-
-    # 마지막 줄
-    d4.text((72, 850), "골라 본 사람의 기록", fill=color_sub, font=font_last)
+    cropped_p4_c4 = cover_crop(p4, 936, 340)
+    c4.paste(cropped_p4_c4, (72, 660))
 
     cards.append(c4)
     c4.save(out_dir / "card4.png")
 
-    # 미리보기 시트 (2x2, 각 540x540, 여백 10, 배경 #EDE4D0)
-    sheet_bg = "#EDE4D0"
-    sheet = Image.new("RGB", (1100, 1100), sheet_bg)
-    positions = [(10, 10), (550, 10), (10, 550), (550, 550)]
+    # Card 5: 스펙표
+    c5 = Image.new("RGB", (1080, 1080), bg_color)
+    d5 = ImageDraw.Draw(c5)
+    draw_header(d5, font_note, font_date, color_accent, color_sub)
 
-    for card, pos in zip(cards, positions):
-        resized_card = card.resize((540, 540), Image.Resampling.LANCZOS)
-        sheet.paste(resized_card, pos)
+    font_title5 = get_font(font_bold_path, 54)
+    d5.text((72, 140), "한눈에 보는 특징", fill=text_color, font=font_title5)
 
+    specs = [
+        ("소재", "전체 실리콘"),
+        ("조작", "터치 저온·고온 2단계"),
+        ("자동 종료", "켜고 두 시간 뒤"),
+        ("전원선", "길어서 자리 잡기 편함"),
+        ("보관", "돌돌 말아 접어 둠"),
+    ]
+    font_spec_lbl = get_font(font_bold_path, 40)
+    font_spec_val = get_font(font_reg_path, 40)
+
+    sy = 260
+    row_h = 120
+    for label, val in specs:
+        d5.text((72, sy + 35), label, fill=color_accent, font=font_spec_lbl)
+        d5.text((360, sy + 35), val, fill=text_color, font=font_spec_val)
+        sy += row_h
+        d5.line([72, sy, 1080 - 72, sy], fill="#E2D4BC", width=2)
+
+    cards.append(c5)
+    c5.save(out_dir / "card5.png")
+
+    # Card 6: 주의점 체크
+    c6 = Image.new("RGB", (1080, 1080), bg_color)
+    d6 = ImageDraw.Draw(c6)
+    draw_header(d6, font_note, font_date, color_accent, color_sub)
+
+    font_title6 = get_font(font_bold_path, 54)
+    d6.text((72, 140), "써 보기 전에 체크", fill=color_accent, font=font_title6)
+
+    warnings = [
+        ("콘센트 자리 확인", "후기 2건"),
+        ("패드가 뜨거워질 수 있어요", "후기 3건"),
+        ("세게 데우는 제품은 아니에요", "후기 3건"),
+        ("털·먼지가 붙어요", "후기 1건"),
+    ]
+    font_warn_main = get_font(font_bold_path, 40)
+    font_warn_sub = get_font(font_reg_path, 30)
+
+    wy = 250
+    box_h = 150
+    gap = 30
+    for main_t, sub_t in warnings:
+        d6.rounded_rectangle(
+            [72, wy, 1080 - 72, wy + box_h],
+            radius=20,
+            outline="#E2D4BC",
+            width=2,
+            fill="#FAF3E3",
+        )
+        # 체크박스
+        d6.rectangle(
+            [112, wy + (box_h - 36) // 2, 112 + 36, wy + (box_h - 36) // 2 + 36],
+            outline=color_accent,
+            width=3,
+        )
+        d6.text(
+            (170, wy + (box_h - 40) // 2),
+            main_t,
+            fill=text_color,
+            font=font_warn_main,
+        )
+
+        sub_bbox = d6.textbbox((0, 0), sub_t, font=font_warn_sub)
+        sub_w = sub_bbox[2] - sub_bbox[0]
+        d6.text(
+            (1080 - 72 - 40 - sub_w, wy + (box_h - 30) // 2),
+            sub_t,
+            fill=color_sub,
+            font=font_warn_sub,
+        )
+
+        wy += box_h + gap
+
+    cards.append(c6)
+    c6.save(out_dir / "card6.png")
+
+    # Card 7: 수치
+    c7 = Image.new("RGB", (1080, 1080), bg_color)
+    d7 = ImageDraw.Draw(c7)
+    draw_header(d7, font_note, font_date, color_accent, color_sub)
+
+    font_num7 = get_font(font_bold_path, 160)
+    font_label7 = get_font(font_reg_path, 40)
+    font_last7 = get_font(font_reg_path, 34)
+
+    d7.text((72, 150), "1,000+", fill=color_accent, font=font_num7)
+    d7.text((72, 370), "한 달간 구매한 사람", fill=text_color, font=font_label7)
+
+    d7.rectangle([72, 480, 1080 - 72, 483], fill="#E2D4BC")
+
+    d7.text((72, 540), "1,783", fill=text_color, font=font_num7)
+    d7.text((72, 760), "상품평 개수", fill=text_color, font=font_label7)
+
+    d7.text((72, 900), "골라 본 사람의 기록", fill=color_sub, font=font_last7)
+    cards.append(c7)
+    c7.save(out_dir / "card7.png")
+
+    # Card 8: 마무리
+    c8 = Image.new("RGB", (1080, 1080), bg_color)
+    d8 = ImageDraw.Draw(c8)
+    draw_header(d8, font_note, font_date, color_accent, color_sub)
+    f_t8 = get_font(font_bold_path, 60)
+    f_b8 = get_font(font_reg_path, 42)
+    y8 = 160
+    for line in "이런 집엔\n덜 맞을 수 있어요".split("\n"):
+        d8.text((72, y8), line, fill=text_color, font=f_t8)
+        y8 += 80
+    y8 = 420
+    for line in "밥을 빨리 먹고\n바로 치우는 집은\n쓸 일이 적을 수 있어요".split("\n"):
+        d8.text((72, y8), line, fill=text_color, font=f_b8)
+        y8 += 70
+    d8.text((72, 860), "우리 집 식사 속도를 떠올려 보세요", fill=color_accent, font=get_font(font_bold_path, 40))
+    cards.append(c8)
+    c8.save(out_dir / "card8.png")
+
+    sheet = Image.new("RGB", (1650, 850), "#EDE4D0")
+    for n, card in enumerate(cards):
+        sheet.paste(card.resize((400, 400), Image.Resampling.LANCZOS), (10 + (n % 4) * 410, 10 + (n // 4) * 410))
     sheet_path = out_dir / "blog_cards_sheet.jpg"
     sheet.save(sheet_path, quality=95)
-
-    print(out_dir / "card1.png")
-    print(out_dir / "card2.png")
-    print(out_dir / "card3.png")
-    print(out_dir / "card4.png")
+    for n in range(1, 9):
+        print(out_dir / f"card{n}.png")
     print(sheet_path)
 
 
