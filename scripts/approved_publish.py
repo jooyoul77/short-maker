@@ -457,10 +457,14 @@ def enqueue(kind: str, *, video=None, meta=None, manuscript_dir=None, playlist=N
         if not t:
             problems.append("title 필요")
         live = mode == "live"
-        if live:   # 공개 게시: 목록 제목 = 설명 첫 줄 → 둘 다 [TEST] 일 때만 큐에 넣는다(실제 콘텐츠 공개는 이 경로로 안 열림)
+        real_live = isinstance(spec, dict) and spec.get("real_live") is True   # 주열님 지시 2027-01-01: 실제 클립 공개(1탭 승인 필수)
+        if live and real_live:
+            if not str(spec.get("description") or "").strip():
+                problems.append("실제 공개 게시는 description 필요")
+        elif live:   # 공개 게시: 목록 제목 = 설명 첫 줄 → 둘 다 [TEST] 일 때만 큐에 넣는다
             first = str((spec or {}).get("description") or "").strip().split("\n")[0].strip() if isinstance(spec, dict) else ""
             if not t.startswith(AUTO_TEST_PREFIX) or not first.startswith(AUTO_TEST_PREFIX):
-                problems.append("클립 공개(live) 게시는 [TEST] 제목·설명 첫 줄 더미만 허용")
+                problems.append("클립 공개(live) 게시는 [TEST] 제목·설명 첫 줄 더미만 허용(실제 공개는 spec.real_live=True)")
             else:
                 t = first   # 공개 클립은 설명 첫 줄로 식별 → 큐 제목·테스트 대상 목록 제목을 그것으로 통일
         if problems:
@@ -1041,9 +1045,10 @@ def exec_clip_upload(entry: dict, *, dispatch=None, runs_dir=None, screenshot=No
         dispatch = channel_ops.dispatch
     try:
         pmode = mode_contract.publish_mode(entry)
-        if pmode == "live" and not (str(entry.get("title") or "").startswith(AUTO_TEST_PREFIX)
-                                    and str((entry.get("spec") or {}).get("title") or "").startswith(AUTO_TEST_PREFIX)):
-            raise ValueError("naver_clip_upload 공개(live) 는 [TEST] 더미만 허용")   # 큐 입구·channel_ops 에 이어 실행기에서도 한 번 더
+        if pmode == "live" and (entry.get("spec") or {}).get("real_live") is not True \
+                and not (str(entry.get("title") or "").startswith(AUTO_TEST_PREFIX)
+                         and str((entry.get("spec") or {}).get("title") or "").startswith(AUTO_TEST_PREFIX)):
+            raise ValueError("naver_clip_upload 공개(live) 는 [TEST] 더미 또는 spec.real_live=True 만 허용")   # 큐 입구·channel_ops 에 이어 실행기에서도 한 번 더
     except ValueError as e:
         rec = ensure_error_tail({"id": entry["id"], "stage": "failed", "rc": 1, "at": now().strftime(FMT),
                                  "error_tail": str(e)}, "naver_clip", "create")

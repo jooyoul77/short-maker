@@ -122,6 +122,10 @@ def _clip_live_ok(action: str, spec: dict, confirm_title: str) -> str | None:
     """네이버 클립 공개(live) 작업은 `[TEST]` 더미만. 허용이면 None, 아니면 거부 사유.
     공개 클립은 목록 제목(=설명 첫 줄)으로 식별한다 — create 는 설명 첫 줄, update/delete 는 confirm_title 이 [TEST] 여야 한다."""
     if action == "create":
+        if spec.get("real_live") is True:   # 주열님 지시 2027-01-01: 실제 클립 공개는 승인 큐 1탭 + 스펙에 real_live 명시일 때만
+            if not str(spec.get("description") or "").strip() or not str(spec.get("title") or "").strip():
+                return "실제 공개 게시는 title·description 필요"
+            return None
         if not _first_line(spec.get("description")).startswith("[TEST]") or not str(spec.get("title") or "").startswith("[TEST]"):
             return "공개 게시는 [TEST] 제목·설명(첫 줄) 더미만 허용"
     elif action in ("update", "delete"):
