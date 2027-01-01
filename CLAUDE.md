@@ -29,6 +29,13 @@
 - 파일은 offset/limit 로 필요한 부분만 읽고, 같은 파일은 2번 읽지 않는다. 호출은 판정형 12회·수정형 18회 이내 — 넘을 것 같으면 멈추고 어디까지 했는지 보고한다.
 - `docs/CLAUDE_HISTORY.md` 는 읽지 않는다(이력일 뿐 규칙 아님). 필요하면 마지막 10줄만 본다.
 
+## 클로 토큰 절약 5원칙 (주열님 지시 2027-01-01)
+1. **진행 확인은 `/btw`, 별도 작업은 `/fork`**: 진행 상황만 물을 땐 본 대화 맥락을 늘리지 않는다.
+2. **1시간 넘게 쉬기 전엔 `/compact`, 대화 중간에 모델 변경 금지**(캐시가 깨진다). 조정은 effort 만.
+3. **단순 읽기·검색은 haiku/sonnet 서브에이전트**에 맡기고 결론만 받는다.
+4. **긴 로그는 통째로 붙여 넣지 말고 파일 경로만** 준다(`D:\\...`). 필요한 줄만 offset/limit 로 읽는다.
+5. **코드·렌더 전에 시안 먼저**(시안 OK 뒤에만 본 작업). 시안 단계에서는 재렌더 0회.
+
 ## 공통
 - 새 영상은 주문서 JSON(`shorts-queue\orders\`)만으로 만든다. 규칙을 바꾸면 코드(프리셋·템플릿)와 `BRAND_DESIGN_SYSTEM.md` 를 함께 고친다.
 - TTS 대본의 가격·수량은 한글 읽기+단위 띄어쓰기(`이만 삼천팔백 원`). `focus_short.make_voice()` 가 `studio/pipeline/number_ko.py` `normalize_tts_text` 로 변환하고 `voice_info.json`·리포트에 `tts_text` 를 남긴다. 사진 배분은 `assign_shots`(전체 사용량 최소·4컷 재사용 금지, `photo_usage`·`photo_min_gap_cuts`).
